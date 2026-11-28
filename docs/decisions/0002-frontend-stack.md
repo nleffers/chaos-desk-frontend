@@ -24,16 +24,18 @@ Status: proposed, Nov 27, 2026.
 - **Vue Router.** Sign-up, sign-in, password reset and the ticket list are separate screens, and the password reset email links to its own URL, so the app needs real routes. History mode, which relies on the single-page-app fallback (record 0003) to serve index.html for deep links.
 - **Pinia** for shared state that changes: the signed-in user, ticket lists. Not for runtime config, which is a frozen module (record 0001).
 - **Vitest** for unit and component tests.
-- **ESLint and Prettier.** ESLint for correctness, Prettier for formatting, set up together by create-vue so they don't fight. Formatting stops being a review topic.
+- **ESLint and Prettier, plus Oxlint.** ESLint for correctness, Prettier for formatting, set up together by create-vue so they don't fight. create-vue always adds Oxlint when ESLint is chosen, and it's kept as generated: `npm run lint` runs Oxlint first, then ESLint, and `eslint-plugin-oxlint` turns off the ESLint rules Oxlint already covers, so each rule runs once. Formatting stops being a review topic: `npm run format` writes and `npm run format:check` checks the whole repo, and `.prettierignore` leaves out `docs/`, so the records keep their compact tables.
 - **API calls through `fetch`**, wrapped in one small module that prefixes `apiUrl` and sets `credentials: 'include'`. No HTTP client library until something needs one.
 - **Dev server on a fixed port.** `server.port: 5173` set explicitly with `server.strictPort: true`, so the port the API's development CORS allowlist depends on is written down in the config, and Vite exits if it's taken instead of quietly moving to a port the allowlist doesn't include. Same principle as config.json validation (record 0001): fail loudly, not quietly.
 - **Playwright: not yet.** It arrives with the end-to-end tests, which aren't in week one.
 
 ## Versions
 
-Current on npm, Nov 27, 2026 (create-vue picks its own; the lockfile records what was installed): create-vue 3.24.0, vue 3.5.46, vite 8.4.0, vue-router 5.5.3, pinia 4.1.0, vitest 5.1.2, typescript 7.0.2, eslint 10.16.0, prettier 3.10.1.
+Installed Nov 27, 2026 by create-vue 3.24.0 (the lockfile is the record of what's installed): vue 3.5.46, vite 8.4.0, vue-router 5.5.3, pinia 4.1.0, vitest 4.1.12, typescript 6.0.3, vue-tsc 3.3.14, eslint 10.16.0, oxlint 1.82.0, prettier 3.9.6.
 
-Node: 26, pinned by `.node-version` (containing `26`), the file GitHub's setup-node reads through `node-version-file` (frontend#2), plus `engines` in package.json requiring Node 26 (installed 26.13.1). create-vue needs `^22.18.0 || >=24.12.0`, Vite `^20.19.0 || >=22.12.0`.
+create-vue's version ranges, not the latest on npm, set the majors: Vitest 4 rather than 5, TypeScript 6 rather than 7, and Prettier pinned exactly at 3.9.6. They stay as generated until something needs a newer one.
+
+Node: 26, pinned by `.node-version` (containing `26`), the file GitHub's setup-node reads through `node-version-file` (frontend#2), plus `"engines": { "node": "^26" }` in package.json, which matches the pin: any 26.x, not 27 (installed 26.13.1). create-vue needs `^22.18.0 || >=24.12.0`, Vite `^20.19.0 || >=22.12.0`. create-vue generates Node 24 types (`@tsconfig/node24`, `@types/node` 24), and they're kept as generated: they type only the config files and the tests, never the app.
 
 ## Environments
 
@@ -44,17 +46,19 @@ Node: 26, pinned by `.node-version` (containing `26`), the file GitHub's setup-n
 | CI (frontend#2) | Lint, format check, type check, Vitest, build |
 | Staging, production, preview | Only the built static files; no Node at runtime |
 
-## Proposed details
+## Settled while building
 
-To confirm while building:
+Confirmed in frontend#1:
 
-- TypeScript 7 is the new native compiler. Check that create-vue's type check (`vue-tsc`) works with it; if not, stay on what create-vue installs.
-- The generated demo components and counter store are deleted right after scaffolding.
+- TypeScript: create-vue installs TypeScript 6 with vue-tsc 3, not TypeScript 7, and the type check passes, so the app stays on 6. create-vue's `--tsgo` option (the native compiler through a bridge package) wasn't used.
+- The test type check: create-vue's `tsconfig.vitest.json` sets `"lib": []` and takes its built-ins from `@types/node`, which brings in only ES2020. It's set to `["ES2022"]` to match the app, because the config loader uses `Error` `cause` (ES2022), and the tests run on Node 26.
+- Demo code: create-vue's `--bare` option drops the example components but keeps the counter store, so the store was deleted after scaffolding.
 
 ## Consequences
 
 - Better: official, widely documented tools; each piece is small enough to explain; one scaffold sets up lint, format and tests consistently.
-- Worse: several majors are recent (Vite 8, vue-router 5, Pinia 4, TypeScript 7), so answers found online may describe older versions.
+- Worse: several majors are recent (Vite 8, vue-router 5, Pinia 4), so answers found online may describe older versions.
+- Worse: two linters to configure. A rule turned off in one may still run in the other.
 
 ## Revisit when
 
