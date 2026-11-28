@@ -13,6 +13,7 @@
     "lint": "run-s \"lint:*\"",
     "lint:oxlint": "oxlint . --fix",
     "lint:eslint": "eslint . --fix --cache",
+    "lint-check": "oxlint . --deny-warnings && eslint . --max-warnings 0",
     "format": "prettier --write --experimental-cli .",
     "format:check": "prettier --check ."
   },
