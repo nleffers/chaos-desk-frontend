@@ -1,0 +1,62 @@
+# 0003: Frontend hosting
+
+Status: proposed, Nov 27, 2026.
+
+## Context
+
+- The app is a static bundle with no server code (record 0002), configured at runtime by `/config.json` (record 0001).
+- One build is made in CI (frontend#2) and the same files go to staging, then to production on approval (frontend#3, frontend#6).
+- The domain, DNS and Email Routing are already in one Cloudflare account, and the app lives at chaosdesk-app. and staging-chaosdesk-app. (API repo record 0004).
+- The project will use Workers for inbound email too: the planned Email Worker that posts to Action Mailbox (API repo record 0004).
+
+## Options considered
+
+| Option | Verdict | Why |
+|---|---|---|
+| Cloudflare Workers static assets, no Worker script | Chosen | Same account as DNS and Email Routing, and the same tool (Wrangler) as the planned Email Worker; requests to static assets are free and unlimited; no code runs, so there is nothing to maintain or bill |
+| Cloudflare Pages | Rejected | Cloudflare's own Pages docs say new static sites should start with Workers; Pages stays supported, but new feature work goes to Workers |
+| A host outside Cloudflare (Netlify, Vercel, S3 + CloudFront) | Rejected | A second account and DNS hand-off for no gain; 0004's domain and certificate setup already assume Cloudflare. S3 + CloudFront is the AWS equivalent, covered in the "How this would run on AWS" write-up |
+| A Worker script serving the app | Rejected | Code to write and run for a static site; injecting config isn't needed (record 0001) |
+
+## Decision
+
+- **Workers static assets only.** The Wrangler config has `assets.directory` pointing at the build output and no `main`, so no Worker script runs.
+- **Two Workers, one config.** One Wrangler config with `[env.staging]` and `[env.production]`. Each environment becomes its own Worker (`<name>-staging`, `<name>-production`). The top level sets no `routes`; each environment sets its own `routes`, `workers_dev` and `preview_urls` explicitly. Wrangler copies these from the top level into any environment that omits them, and an inherited custom domain is moved to that environment's Worker on deploy.
+- **Custom domains.** Each Worker attaches to its hostname through `routes` with `custom_domain = true`: staging-chaosdesk-app. and chaosdesk-app.. Cloudflare creates the DNS record and an Advanced Certificate (the CAA record in API repo record 0004 covers its authorities). The hostname must not already have a CNAME record.
+- **Never on the default URL** (API repo record 0004): `workers_dev = false` on both Workers.
+- **`preview_urls = false` on production, set explicitly.** Disabling `workers_dev` doesn't disable Version or Preview URLs, and an omitted `preview_urls` leaves whatever setting already exists. Staging sets `preview_urls = true` for pull request previews (record 0004).
+- **Single-page-app fallback:** `not_found_handling = "single-page-application"` on both. Any path that isn't a file returns index.html with 200 OK. History-mode routing (record 0002) depends on it for deep links, and config.json validation (record 0001) is written to catch it.
+- **Promotion, not rebuilds.** CI builds once and keeps the files as an artifact. On merge to main, the staging upload adds `config/staging.json` to the artifact as `config.json` and deploys it. On approval, the production upload adds `config/production.json` to the same artifact and deploys it. Everything else is byte-identical.
+- **CI authenticates with a Cloudflare API token** using the Edit Cloudflare Workers permission, restricted to this account, plus the account ID. Following API repo record 0002's pattern, each is stored as a GitHub environment secret: a staging token in the `staging` environment and a production token in the `production` environment. GitHub releases an environment's secrets only to jobs that reference it, and only after its protection rules pass, so the production token exists in a job only after approval (frontend#6).
+- **Caching.** A `_headers` file gives hashed build files (Vite's `dist/assets/`) a long immutable cache. config.json gets no rule (record 0001: the loader fetches it with `no-store`). index.html keeps Cloudflare's default, `public, max-age=0, must-revalidate` with an ETag, so a new deploy is picked up on the next load.
+- **Stale tabs reload themselves.** A tab left open across a deploy can ask for a hashed file the new deploy removed; it gets index.html back and the import fails. The app listens for Vite's `vite:preloadError` event and reloads the page at most once per session, using a sessionStorage flag, so the tab picks up the new build, and a deploy that's genuinely broken shows an error instead of looping.
+- **Rollback with `wrangler rollback`**, which sends all traffic back to an earlier Worker version. It covers the 100 most recent versions, and versions older than 30 days may be deleted. For anything older, redeploy an older CI artifact, which GitHub keeps for 90 days by default. The two methods cover each other.
+
+## Environments
+
+| | Hosting |
+|---|---|
+| Development | None; Vite dev server (record 0002) |
+| Test, CI | None; CI only builds the artifact (frontend#2) |
+| Staging | `[env.staging]` Worker on staging-chaosdesk-app., deployed on merge to main (frontend#3) |
+| Production | `[env.production]` Worker on chaosdesk-app., deployed on approval (frontend#6) |
+| Preview | Aliased Version URLs on the staging Worker, uploaded from CI (record 0004) |
+
+## Proposed details
+
+To confirm while building:
+
+- Free plan limits for static assets: 20,000 files per Worker version, 25 MiB per file, 100 `_headers` rules. The app is far below all three.
+- `_headers` rules match the requested path and also apply to the SPA fallback, so a missing hashed file gets index.html with the immutable rule for that URL. Accepted: the import fails either way and the tab reloads itself (above). The cached copy matters only if a rollback brings back a file with that exact name and the same tab requested it in between.
+- Whether a rollback restores that version's static files and config.json. Cloudflare says each Worker version has its own static assets but doesn't say rollback restores them; confirm in the week-one rollback drill on staging.
+
+## Consequences
+
+- Better: no server code for the frontend; one account and one tool for DNS, mail and hosting; staging and production run the same files.
+- Worse: the frontend is tied to Cloudflare (moving means new DNS, certificates and deploy jobs); the Workers settings that matter (`workers_dev`, `preview_urls`) persist on Cloudflare's side when omitted, so they're written out explicitly rather than left to defaults.
+- Worse: Cloudflare API tokens can't be limited to one Worker, so the staging token could also deploy the production Worker. The approval gate protects the production token, not production itself. The API side is stronger here: each environment's VM has its own deploy key, and production's is released only after approval (API repo record 0002). Separate Cloudflare accounts aren't an option with one domain, since a Worker's custom domain must be on a zone in its own account.
+
+## Revisit when
+
+- The app needs server code (a Worker script), for example to inject config or proxy the API.
+- A frontend has to live on a domain whose DNS isn't on Cloudflare (Workers custom domains require a Cloudflare zone).
