@@ -45,13 +45,16 @@ Status: proposed, Nov 27, 2026.
 | Production | `config/production.json`, added at upload (frontend#6) | Same build that ran on staging |
 | Preview (pull requests) | `config/staging.json`, added at upload (record 0004) | Visual-only: API calls are refused, since previews on *.workers.dev are cross-site (API repo record 0004) |
 
-## Proposed details
+## Settled while building
 
-To confirm while building:
+Confirmed in frontend#1:
 
 - Caching: the loader fetches config.json with `cache: 'no-store'`, so the browser never reuses a stored copy. This doesn't depend on Cloudflare's default revalidation (`max-age=0, must-revalidate` plus ETag), and no `_headers` rule is needed.
-- The loaded config is a frozen, typed object held in a plain module, not Pinia: it never changes after startup, so it doesn't need reactive state.
-- CI check: fail the build job if `dist/config.json` exists. This guards against a developer's local file shipping, because `public/` is copied whole.
+- The loaded config is a frozen, typed object held in a plain module (`src/config.ts`), not Pinia: it never changes after startup, so it doesn't need reactive state.
+
+Confirmed in frontend#2:
+
+- CI check: the CI job fails if `dist/config.json` exists after the build, with an error naming this record. This guards against a developer's local file shipping, because `public/` is copied whole. The first runs' artifacts contained no config.json.
 
 ## Consequences
 

@@ -52,3 +52,9 @@ npm run test:unit
 ```sh
 npm run lint
 ```
+
+`npm run lint` runs Oxlint, then ESLint, and fixes what it can. CI runs the check-only version, which changes no files and fails on warnings as well as errors:
+
+```sh
+npm run lint-check
+```
