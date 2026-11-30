@@ -40,3 +40,6 @@ __screenshots__/
 
 # Local runtime config (record 0001); copy from config.example.json
 /public/config.json
+
+# How-it-works docs stay on your machine, as in the API repo
+/docs/how-it-works/
