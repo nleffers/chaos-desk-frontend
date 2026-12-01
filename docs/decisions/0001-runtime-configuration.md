@@ -54,7 +54,7 @@ Confirmed in frontend#1:
 
 Confirmed in frontend#2:
 
-- CI check: the CI job fails if `dist/config.json` exists after the build, with an error naming this record. This guards against a developer's local file shipping, because `public/` is copied whole. The first runs' artifacts contained no config.json.
+- CI check: the CI job fails if `dist/config.json` exists after the build, with an error naming this record. This guards against a `public/config.json` being committed, or a build setting writing one: Vite copies `public/` whole, so it would ship in every build. A developer's own local copy can't reach CI, since it's git-ignored. The first runs' artifacts contained no config.json.
 
 ## Consequences
 
