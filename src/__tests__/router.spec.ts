@@ -1,0 +1,77 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { createMemoryHistory, createRouter } from 'vue-router'
+
+import { ApiError, apiRequest } from '@/api'
+import { addAuthGuard, routes } from '@/router'
+
+vi.mock('@/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api')>()),
+  apiRequest: vi.fn<typeof import('@/api').apiRequest>(),
+}))
+
+const request = vi.mocked(apiRequest)
+const signedIn = {
+  user: { id: 1, email_address: 'ann@acme.test', role: 'admin' as const },
+  company: { id: 7, name: 'Acme' },
+}
+
+function makeRouter() {
+  const router = createRouter({ history: createMemoryHistory(), routes })
+  addAuthGuard(router)
+  return router
+}
+
+describe('the auth guard', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    request.mockReset()
+  })
+
+  it('sends a signed-out visitor to sign-in', async () => {
+    request.mockRejectedValue(new ApiError(401, 'Not signed in.'))
+    const router = makeRouter()
+
+    await router.push('/')
+
+    expect(router.currentRoute.value.name).toBe('sign-in')
+  })
+
+  it('sends a signed-in user away from sign-in and sign-up', async () => {
+    request.mockResolvedValue(signedIn)
+    const router = makeRouter()
+
+    await router.push('/sign-up')
+
+    expect(router.currentRoute.value.name).toBe('home')
+  })
+
+  it('asks the API only once', async () => {
+    request.mockResolvedValue(signedIn)
+    const router = makeRouter()
+
+    await router.push('/')
+    await router.push('/sign-in')
+
+    expect(request).toHaveBeenCalledTimes(1)
+    expect(request).toHaveBeenCalledWith('GET', '/session')
+  })
+
+  it('carries on as signed out when the API cannot be reached', async () => {
+    request.mockRejectedValue(new ApiError(0, "Can't reach the server."))
+    const router = makeRouter()
+
+    await router.push('/')
+
+    expect(router.currentRoute.value.name).toBe('sign-in')
+  })
+
+  it('sends an unknown path home', async () => {
+    request.mockResolvedValue(signedIn)
+    const router = makeRouter()
+
+    await router.push('/no-such-page')
+
+    expect(router.currentRoute.value.name).toBe('home')
+  })
+})

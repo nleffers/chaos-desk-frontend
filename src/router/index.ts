@@ -1,8 +1,60 @@
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter, createWebHistory, type Router, type RouteRecordRaw } from 'vue-router'
+
+import { useAuthStore } from '@/stores/auth'
+
+declare module 'vue-router' {
+  interface RouteMeta {
+    // Only for a signed-in user; anyone else goes to sign-in.
+    requiresAuth?: boolean
+    // Only for a signed-out user; a signed-in one goes home.
+    guestOnly?: boolean
+  }
+}
+
+// History mode: the host's single-page-app fallback serves index.html for these paths (record 0002).
+export const routes: RouteRecordRaw[] = [
+  {
+    path: '/',
+    name: 'home',
+    component: () => import('@/views/HomeView.vue'),
+    meta: { requiresAuth: true },
+  },
+  {
+    path: '/sign-in',
+    name: 'sign-in',
+    component: () => import('@/views/SignInView.vue'),
+    meta: { guestOnly: true },
+  },
+  {
+    path: '/sign-up',
+    name: 'sign-up',
+    component: () => import('@/views/SignUpView.vue'),
+    meta: { guestOnly: true },
+  },
+  { path: '/:pathMatch(.*)*', redirect: { name: 'home' } },
+]
+
+// Asks the API once, on the first navigation, whether the browser is signed in. If the API can't
+// be reached, the app carries on as signed out; the sign-in form then shows the error.
+export function addAuthGuard(router: Router): void {
+  router.beforeEach(async (to) => {
+    const auth = useAuthStore()
+    if (!auth.checked) {
+      await auth.fetchSession().catch(() => undefined)
+    }
+    if (to.meta.requiresAuth && !auth.signedIn) {
+      return { name: 'sign-in' }
+    }
+    if (to.meta.guestOnly && auth.signedIn) {
+      return { name: 'home' }
+    }
+  })
+}
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
-  routes: [],
+  routes,
 })
+addAuthGuard(router)
 
 export default router
