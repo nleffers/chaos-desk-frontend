@@ -59,7 +59,7 @@ Confirmed in frontend#4:
 - The API wrapper is `src/api.ts`. `apiRequest(method, path, body)` puts `apiUrl` in front of the path, always sends `credentials: 'include'`, and sends JSON with `Content-Type` only when there's a body (so a GET needs no preflight). A non-2xx response throws an `ApiError` carrying the status, the API's own message, and an invalid sign-up's list of errors. A failed connection is status 0, "Can't reach the server".
 - The signed-in user and company live in a Pinia store, `auth`, which mirrors what `GET /session` last said; a 401 means signed out. Sign-out clears it even when the API answers 401, since the session had already ended.
 - Routes: `/` (signed in only), `/sign-in` and `/sign-up` (signed out only); unknown paths go to `/`. Each screen is loaded on demand. A navigation guard asks `GET /session` once, on the first navigation; if the API can't be reached, the app carries on as signed out.
-- The password reset screens wait for the API's reset endpoints (API repo api#15).
+- Password reset (after the API's endpoints, API repo api#15): `/forgot-password` (signed out only) asks for the email and shows the API's message, which is the same for any address. `/reset-password` is open to anyone, so a link opened in a signed-in tab isn't redirected away. It reads the token from the `#` part of the link, then removes it from the address bar and history. Success goes to `/sign-in` with a notice; the API has ended every session, so the tab is treated as signed out. A link the API refuses (invalid or expired) replaces the form with a link to request a new one.
 
 Confirmed in frontend#5:
 
