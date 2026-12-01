@@ -42,12 +42,23 @@ Status: proposed, Nov 27, 2026.
 | Production | `[env.production]` Worker on chaosdesk-app., deployed on approval (frontend#6) |
 | Preview | Aliased Version URLs on the staging Worker, uploaded from CI (record 0004) |
 
+## Settled while building
+
+Confirmed in frontend#3 (first deploy Dec 1):
+
+- The config is `wrangler.jsonc` (Cloudflare recommends JSON config for new projects): `name: "chaosdesk-app"`, `assets.directory: "./dist"`, `not_found_handling: "single-page-application"`, no `main`. `env.staging` sets its own `routes` (`staging-chaosdesk-app.nleffers.dev`, `custom_domain: true`), `workers_dev: false` and `preview_urls: true`, and deploys as the Worker `chaosdesk-app-staging`. Cloudflare accepted `preview_urls: true` beside `workers_dev: false` without a warning.
+- wrangler is a dev dependency (4.169.1), pinned by the lockfile, so CI and local commands such as `wrangler rollback` use one version. npm skips the install script of `workerd`, the local runtime only `wrangler dev` needs; deploying doesn't need it.
+- CI's `deploy-staging` job runs on pushes to main after `build-and-test`, in the `staging` GitHub environment and a `staging` concurrency group that never cancels. It downloads that run's tested artifact (`download-artifact@v8`, which fails on a hash mismatch), copies `config/staging.json` to `config.json`, and runs `npx wrangler deploy --env staging` with telemetry off. The workflow cancels superseded runs only on pull requests (`cancel-in-progress: ${{ github.event_name == 'pull_request' }}`), so a deploy on main is never cut off.
+- The token: the "Edit Cloudflare Workers" template has two permission policies, one for zones (Workers Routes Write) and one for the entire account (Workers Scripts Write and others). Workers Scripts Write has to stay in the account policy. Moved into a policy for specified zones, it no longer applies to the account, and the deploy fails with "No access to the specified resource" at wrangler's first call (reading the Worker's deployments), which happened on the first deploy.
+- `_headers` is `public/_headers`: `/assets/*` gets `Cache-Control: public, max-age=31536000, immutable`; `index.html` and `config.json` keep Cloudflare's default, `public, max-age=0, must-revalidate`. As expected, a missing hashed file falls back to `index.html` with the immutable rule (checked with `curl`).
+- The custom domain is served, for now, by Cloudflare's wildcard Universal SSL certificate (`*.nleffers.dev`, Let's Encrypt, issued Nov 27), not a separate Advanced Certificate. Whether Cloudflare issues one later isn't known.
+
 ## Proposed details
 
 To confirm while building:
 
 - Free plan limits for static assets: 20,000 files per Worker version, 25 MiB per file, 100 `_headers` rules. The app is far below all three.
-- `_headers` rules match the requested path and also apply to the SPA fallback, so a missing hashed file gets index.html with the immutable rule for that URL. Accepted: the import fails either way and the tab reloads itself (above). The cached copy matters only if a rollback brings back a file with that exact name and the same tab requested it in between.
+- `_headers` rules match the requested path and also apply to the SPA fallback, so a missing hashed file gets index.html with the immutable rule for that URL (confirmed Dec 1). Accepted: the import fails either way and the tab reloads itself (above). The cached copy matters only if a rollback brings back a file with that exact name and the same tab requested it in between.
 - Whether a rollback restores that version's static files and config.json. Cloudflare says each Worker version has its own static assets but doesn't say rollback restores them; confirm in the week-one rollback drill on staging.
 
 ## Consequences
