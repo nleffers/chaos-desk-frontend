@@ -1,0 +1,22 @@
+// The signed-in company's tickets (record 0002: Pinia holds ticket lists), newest first, as
+// GET /tickets returns them.
+import { ref } from 'vue'
+import { defineStore } from 'pinia'
+
+import { apiRequest, type Ticket } from '@/api'
+
+export const useTicketsStore = defineStore('tickets', () => {
+  const tickets = ref<Ticket[]>([])
+
+  async function load(): Promise<void> {
+    const data = await apiRequest<{ tickets: Ticket[] }>('GET', '/tickets')
+    tickets.value = data.tickets
+  }
+
+  // On sign-out, so the next company to sign in on this tab never sees this one's list.
+  function clear(): void {
+    tickets.value = []
+  }
+
+  return { tickets, load, clear }
+})

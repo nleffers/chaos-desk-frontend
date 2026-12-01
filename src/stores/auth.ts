@@ -64,5 +64,11 @@ export const useAuthStore = defineStore('auth', () => {
     set(null)
   }
 
-  return { user, company, checked, signedIn, fetchSession, signIn, signUp, signOut }
+  // Forgets the user without asking the API, for when a call has just answered 401: the session
+  // already ended on the server (expired, or signed out elsewhere).
+  function clear(): void {
+    set(null)
+  }
+
+  return { user, company, checked, signedIn, fetchSession, signIn, signUp, signOut, clear }
 })
