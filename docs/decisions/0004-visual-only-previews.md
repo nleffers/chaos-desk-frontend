@@ -44,7 +44,7 @@ Status: proposed, Nov 27, 2026.
 
 To confirm while building:
 
-- That Cloudflare accepts `preview_urls = true` with `workers_dev = false`. Wrangler sends the two as separate values, and Cloudflare's API stores them as separate fields (`enabled`, `previews_enabled`), but neither the docs nor the client code shows the server's answer. The first staging deploy settles it.
+- ~~That Cloudflare accepts `preview_urls = true` with `workers_dev = false`.~~ Confirmed Dec 1: the first staging deploy (frontend#3) set both and Cloudflare accepted them without a warning (record 0003, "Settled while building").
 - That re-uploading with the same alias moves it to the new version on each push. Cloudflare's docs say "the alias points at the version uploaded by that command" but not what happens to an alias that already exists. The second push to a pull request settles it.
 - A `noindex` header for previews only: a `_headers` rule for `https://*.workers.dev/*` setting `X-Robots-Tag: noindex`. Cloudflare's asset-serving code matches rules that start with `https://` against the request's host and path, so the rule would never match chaosdesk-app. or staging-chaosdesk-app.; check on the first preview with `curl -I` that the header appears there and not on staging. If it works, the "Public and unlisted" bullet adds it.
 - Cleanup: none planned. Versions are kept for 30 days unless among the 100 most recent, and only the 1,000 most recent aliases are kept.
