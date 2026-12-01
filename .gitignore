@@ -38,6 +38,9 @@ __screenshots__/
 # Vite
 *.timestamp-*-*.mjs
 
+# Wrangler's local state (record 0003)
+.wrangler/
+
 # Local runtime config (record 0001); copy from config.example.json
 /public/config.json
 
