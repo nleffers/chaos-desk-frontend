@@ -31,6 +31,19 @@ export const routes: RouteRecordRaw[] = [
     component: () => import('@/views/SignUpView.vue'),
     meta: { guestOnly: true },
   },
+  {
+    path: '/forgot-password',
+    name: 'forgot-password',
+    component: () => import('@/views/ForgotPasswordView.vue'),
+    meta: { guestOnly: true },
+  },
+  // The emailed link (API repo record 0005). Open to anyone, so a link opened in a signed-in tab
+  // isn't swallowed by the redirect home.
+  {
+    path: '/reset-password',
+    name: 'reset-password',
+    component: () => import('@/views/ResetPasswordView.vue'),
+  },
   { path: '/:pathMatch(.*)*', redirect: { name: 'home' } },
 ]
 

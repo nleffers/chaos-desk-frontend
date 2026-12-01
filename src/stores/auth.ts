@@ -64,11 +64,39 @@ export const useAuthStore = defineStore('auth', () => {
     set(null)
   }
 
+  // POST /password. The API answers the same way for any address, so the screen shows its message
+  // as it is.
+  async function requestPasswordReset(emailAddress: string): Promise<string> {
+    const data = await apiRequest<{ message: string }>('POST', '/password', {
+      email_address: emailAddress,
+    })
+    return data.message
+  }
+
+  // PATCH /password with the emailed token. The API ends every session the user has, so this tab
+  // is treated as signed out too.
+  async function resetPassword(token: string, password: string): Promise<void> {
+    await apiRequest<void>('PATCH', '/password', { token, password })
+    set(null)
+  }
+
   // Forgets the user without asking the API, for when a call has just answered 401: the session
   // already ended on the server (expired, or signed out elsewhere).
   function clear(): void {
     set(null)
   }
 
-  return { user, company, checked, signedIn, fetchSession, signIn, signUp, signOut, clear }
+  return {
+    user,
+    company,
+    checked,
+    signedIn,
+    fetchSession,
+    signIn,
+    signUp,
+    signOut,
+    requestPasswordReset,
+    resetPassword,
+    clear,
+  }
 })

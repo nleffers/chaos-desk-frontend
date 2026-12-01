@@ -1,12 +1,16 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
+import { computed, ref } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import { errorMessage } from '@/api'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
+const route = useRoute()
 const router = useRouter()
+
+// The reset page comes here with ?reset=1 after setting a new password.
+const justReset = computed(() => route.query.reset === '1')
 
 const emailAddress = ref('')
 const password = ref('')
@@ -30,6 +34,7 @@ async function submit(): Promise<void> {
 <template>
   <main>
     <h1>Sign in</h1>
+    <p v-if="justReset" role="status">Your password has been reset. Sign in with the new one.</p>
     <form @submit.prevent="submit">
       <label>
         Email address
@@ -42,6 +47,7 @@ async function submit(): Promise<void> {
       <p v-if="error" role="alert">{{ error }}</p>
       <button type="submit" :disabled="submitting">Sign in</button>
     </form>
+    <p><RouterLink :to="{ name: 'forgot-password' }">Forgot your password?</RouterLink></p>
     <p>New company? <RouterLink :to="{ name: 'sign-up' }">Sign up</RouterLink></p>
   </main>
 </template>
