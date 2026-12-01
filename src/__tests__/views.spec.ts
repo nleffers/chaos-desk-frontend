@@ -103,7 +103,9 @@ describe('the views', () => {
   describe('home', () => {
     it('shows the company and user, and signs out to the sign-in page', async () => {
       useAuthStore().$patch({ user: signedIn.user, company: signedIn.company })
-      request.mockResolvedValue(undefined)
+      request.mockImplementation(async (_method, path) =>
+        path === '/tickets' ? { tickets: [] } : undefined,
+      )
       const wrapper = await mountAt('/', HomeView)
 
       expect(wrapper.find('h1').text()).toBe('Acme')

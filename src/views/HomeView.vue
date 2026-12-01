@@ -1,23 +1,56 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
-import { errorMessage } from '@/api'
+import { ApiError, errorMessage, type Ticket } from '@/api'
 import { useAuthStore } from '@/stores/auth'
+import { useTicketsStore } from '@/stores/tickets'
 
-// The signed-in landing page. The ticket list replaces the placeholder in frontend#5.
+// The signed-in page: the company's ticket list.
 const auth = useAuthStore()
+const tickets = useTicketsStore()
 const router = useRouter()
 
-const error = ref<string | null>(null)
+// 'loading' on every visit, so a list from before is never shown as current.
+const status = ref<'loading' | 'ready' | 'failed'>('loading')
+const loadError = ref<string | null>(null)
+const signOutError = ref<string | null>(null)
+
+const openedAt = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+
+function opened(ticket: Ticket): string {
+  return openedAt.format(new Date(ticket.created_at))
+}
+
+onMounted(loadTickets)
+
+async function loadTickets(): Promise<void> {
+  status.value = 'loading'
+  loadError.value = null
+  try {
+    await tickets.load()
+    status.value = 'ready'
+  } catch (caught) {
+    // The session ended on the server (expired, or signed out elsewhere): start again at sign-in.
+    if (caught instanceof ApiError && caught.status === 401) {
+      auth.clear()
+      tickets.clear()
+      await router.push({ name: 'sign-in' })
+      return
+    }
+    loadError.value = errorMessage(caught)
+    status.value = 'failed'
+  }
+}
 
 async function signOut(): Promise<void> {
-  error.value = null
+  signOutError.value = null
   try {
     await auth.signOut()
+    tickets.clear()
     await router.push({ name: 'sign-in' })
   } catch (caught) {
-    error.value = errorMessage(caught)
+    signOutError.value = errorMessage(caught)
   }
 }
 </script>
@@ -30,8 +63,20 @@ async function signOut(): Promise<void> {
         Signed in as {{ auth.user?.email_address }}
         <button type="button" @click="signOut">Sign out</button>
       </p>
-      <p v-if="error" role="alert">{{ error }}</p>
+      <p v-if="signOutError" role="alert">{{ signOutError }}</p>
     </header>
-    <p>Tickets will show here.</p>
+
+    <section aria-labelledby="tickets-heading">
+      <h2 id="tickets-heading">Tickets</h2>
+      <p v-if="status === 'loading'">Loading…</p>
+      <p v-else-if="status === 'failed'" role="alert">{{ loadError }}</p>
+      <p v-else-if="tickets.tickets.length === 0">No tickets yet.</p>
+      <ul v-else>
+        <li v-for="ticket in tickets.tickets" :key="ticket.id">
+          {{ ticket.subject }}
+          <time :datetime="ticket.created_at">{{ opened(ticket) }}</time>
+        </li>
+      </ul>
+    </section>
   </main>
 </template>

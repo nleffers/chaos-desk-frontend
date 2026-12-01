@@ -20,6 +20,13 @@ export interface SignedIn {
   company: Company
 }
 
+// One entry from GET /tickets. created_at is ISO 8601, in UTC.
+export interface Ticket {
+  id: number
+  subject: string
+  created_at: string
+}
+
 // A failed call. status is the HTTP status, or 0 when the API couldn't be reached. message is the
 // API's own message ({"error": "…"}); details holds an invalid sign-up's list ({"errors": […]}).
 export class ApiError extends Error {

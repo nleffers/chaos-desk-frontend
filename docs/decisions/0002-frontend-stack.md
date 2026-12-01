@@ -61,6 +61,11 @@ Confirmed in frontend#4:
 - Routes: `/` (signed in only), `/sign-in` and `/sign-up` (signed out only); unknown paths go to `/`. Each screen is loaded on demand. A navigation guard asks `GET /session` once, on the first navigation; if the API can't be reached, the app carries on as signed out.
 - The password reset screens wait for the API's reset endpoints (API repo api#15).
 
+Confirmed in frontend#5:
+
+- The ticket list is a Pinia store, `tickets`, loaded from `GET /tickets` and shown at `/`. The screen shows "Loading…" on every visit until the list arrives, so an older list is never shown as current. It shows "No tickets yet." when the list is empty, and the API's message if loading fails.
+- A 401 from a call means the session ended on the server: the screen clears both stores and goes to `/sign-in`. Sign-out also clears the ticket list, so the next company to sign in on that tab never sees the previous one's.
+
 ## Consequences
 
 - Better: official, widely documented tools; each piece is small enough to explain; one scaffold sets up lint, format and tests consistently.
