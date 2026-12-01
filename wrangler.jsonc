@@ -1,0 +1,26 @@
+// Cloudflare Workers static assets (record 0003): the built files only, no Worker script.
+// Each environment is its own Worker, named <name>-<env>. CI deploys staging on every merge to
+// main (frontend#3); production comes in frontend#6, from the same build.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "chaosdesk-app",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    // History-mode routing (record 0002): any path that isn't a file gets index.html with 200.
+    "not_found_handling": "single-page-application",
+  },
+  // routes, workers_dev and preview_urls are set per environment, never here: Wrangler copies
+  // top-level values into an environment that omits them (record 0003).
+  "env": {
+    "staging": {
+      // Cloudflare creates the DNS record and certificate for the custom domain.
+      "routes": [{ "pattern": "staging-chaosdesk-app.nleffers.dev", "custom_domain": true }],
+      // Never served from the default *.workers.dev URL (API repo record 0004).
+      "workers_dev": false,
+      // Version URLs for pull request previews (record 0004). An omitted value would leave
+      // whatever Cloudflare already has, so it's written out.
+      "preview_urls": true,
+    },
+  },
+}

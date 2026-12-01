@@ -9,9 +9,11 @@ on:
 permissions:
   contents: read
 
+# A newer push cancels an older run only on pull requests. Runs on main queue instead (at most one
+# waits, and the newest replaces it), so a staging deploy is never cancelled partway (frontend#3).
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build-and-test:
@@ -58,3 +60,48 @@ jobs:
           name: vue-dist-${{ github.sha }}
           path: dist
           if-no-files-found: error
+
+  # Every merge to main goes to staging (frontend#3; record 0003). The same tested files, with
+  # only config.json added; production gets them on approval (frontend#6).
+  deploy-staging:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    # The staging environment's secrets are released only to this job.
+    environment:
+      name: staging
+      url: https://staging-chaosdesk-app.nleffers.dev
+    # One staging deploy at a time; a newer one waits rather than cutting this one off.
+    concurrency:
+      group: staging
+      cancel-in-progress: false
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      # For wrangler, at the version pinned in package-lock.json.
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Download the tested build
+        uses: actions/download-artifact@v8
+        with:
+          name: vue-dist-${{ github.sha }}
+          path: dist
+
+      - name: Add staging's config.json
+        run: cp config/staging.json dist/config.json
+
+      - name: Deploy to the staging Worker
+        run: npx wrangler deploy --env staging
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
