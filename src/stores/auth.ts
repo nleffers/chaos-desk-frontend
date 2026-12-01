@@ -1,0 +1,68 @@
+// The signed-in user and company (record 0002: Pinia for shared state that changes). The API's
+// session cookie is the real state; this store mirrors what GET /session last said.
+import { computed, ref } from 'vue'
+import { defineStore } from 'pinia'
+
+import { ApiError, apiRequest, type Company, type SignedIn, type User } from '@/api'
+
+export const useAuthStore = defineStore('auth', () => {
+  const user = ref<User | null>(null)
+  const company = ref<Company | null>(null)
+  // Whether GET /session has been asked yet. The router guard asks once, on the first navigation.
+  const checked = ref(false)
+
+  const signedIn = computed(() => user.value !== null)
+
+  function set(session: SignedIn | null): void {
+    user.value = session?.user ?? null
+    company.value = session?.company ?? null
+  }
+
+  // A 401 means signed out. Anything else (the API down, say) is thrown for the caller.
+  async function fetchSession(): Promise<void> {
+    try {
+      set(await apiRequest<SignedIn>('GET', '/session'))
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        set(null)
+      } else {
+        throw error
+      }
+    } finally {
+      checked.value = true
+    }
+  }
+
+  async function signIn(emailAddress: string, password: string): Promise<void> {
+    set(await apiRequest<SignedIn>('POST', '/session', { email_address: emailAddress, password }))
+  }
+
+  async function signUp(
+    companyName: string,
+    emailAddress: string,
+    password: string,
+  ): Promise<void> {
+    set(
+      await apiRequest<SignedIn>('POST', '/registration', {
+        company_name: companyName,
+        email_address: emailAddress,
+        password,
+      }),
+    )
+  }
+
+  // A 401 here means the session had already ended (expired, or signed out elsewhere), which is
+  // the outcome asked for, so the local state is cleared either way.
+  async function signOut(): Promise<void> {
+    try {
+      await apiRequest<void>('DELETE', '/session')
+    } catch (error) {
+      if (!(error instanceof ApiError && error.status === 401)) {
+        throw error
+      }
+    }
+    set(null)
+  }
+
+  return { user, company, checked, signedIn, fetchSession, signIn, signUp, signOut }
+})

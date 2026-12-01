@@ -54,6 +54,13 @@ Confirmed in frontend#1:
 - The test type check: create-vue's `tsconfig.vitest.json` sets `"lib": []` and takes its built-ins from `@types/node`, which brings in only ES2020. It's set to `["ES2022"]` to match the app, because the config loader uses `Error` `cause` (ES2022), and the tests run on Node 26.
 - Demo code: create-vue's `--bare` option drops the example components but keeps the counter store, so the store was deleted after scaffolding.
 
+Confirmed in frontend#4:
+
+- The API wrapper is `src/api.ts`. `apiRequest(method, path, body)` puts `apiUrl` in front of the path, always sends `credentials: 'include'`, and sends JSON with `Content-Type` only when there's a body (so a GET needs no preflight). A non-2xx response throws an `ApiError` carrying the status, the API's own message, and an invalid sign-up's list of errors. A failed connection is status 0, "Can't reach the server".
+- The signed-in user and company live in a Pinia store, `auth`, which mirrors what `GET /session` last said; a 401 means signed out. Sign-out clears it even when the API answers 401, since the session had already ended.
+- Routes: `/` (signed in only), `/sign-in` and `/sign-up` (signed out only); unknown paths go to `/`. Each screen is loaded on demand. A navigation guard asks `GET /session` once, on the first navigation; if the API can't be reached, the app carries on as signed out.
+- The password reset screens wait for the API's reset endpoints (API repo api#15).
+
 ## Consequences
 
 - Better: official, widely documented tools; each piece is small enough to explain; one scaffold sets up lint, format and tests consistently.
