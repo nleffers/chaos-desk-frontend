@@ -19,6 +19,8 @@ Workflow runs started by Dependabot get a read-only `GITHUB_TOKEN` and no Action
 
 **Alerts left open on purpose (2026-12-01).** Three moderate alerts, two on `minimatch` and one on `glob`, come from `@vue/test-utils` → `js-beautify`, used only in tests. Every package in that chain is at its latest version, and `js-beautify` doesn't allow the fixed `editorconfig` or `glob` yet, so there's no update to take. They're below CI's `npm audit --audit-level=high` threshold. They stay open until `js-beautify` allows the fixed versions.
 
+**Alerts dismissed by GitHub.** GitHub's preset rule "Dismiss low impact issues for development-scoped dependencies" is on by default for public repos. It dismisses npm development-only alerts it judges unlikely to be exploitable. It dismissed the high `ws` alert (GHSA-37g9-w4hg-h9qr) on 2026-12-01. CI's `npm audit` still counts dismissed advisories, so that one failed CI anyway. It's fixed by the `overrides` entry in `package.json` (#25), which moves `ws` under `miniflare` to 8.23 or later. Remove the override once a `wrangler` release ships a `miniflare` with `ws` 8.23.0 or later.
+
 ### Secret scanning
 
 Secret scanning and push protection are on.
