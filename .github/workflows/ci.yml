@@ -9,15 +9,18 @@ on:
 permissions:
   contents: read
 
-# A newer push cancels an older run only on pull requests. Runs on main queue instead (at most one
-# waits, and the newest replaces it), so a staging deploy is never cancelled partway (frontend#3).
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+# Concurrency is set per job, not for the whole run (frontend#6). Every run on main ends with a
+# production job waiting for approval, and a run-wide group could hold later runs, staging deploys
+# included, behind that wait. Each job's group is below.
 
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+    # A newer push cancels an older build only on pull requests. On main, builds queue instead (at
+    # most one waits, and the newest replaces it).
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
     steps:
       - name: Checkout repository
@@ -101,6 +104,51 @@ jobs:
 
       - name: Deploy to the staging Worker
         run: npx wrangler deploy --env staging
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+
+  # The same build, after it went to staging, goes to production once approved (frontend#6; record
+  # 0003). Only config.json differs.
+  deploy-production:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: deploy-staging
+    runs-on: ubuntu-latest
+    # Waits for a required reviewer. The production token is released only after approval.
+    environment:
+      name: production
+      url: https://chaosdesk-app.nleffers.dev
+    # One production deploy at a time; a newer one waits rather than cutting this one off.
+    concurrency:
+      group: production
+      cancel-in-progress: false
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      # For wrangler, at the version pinned in package-lock.json.
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Download the tested build
+        uses: actions/download-artifact@v8
+        with:
+          name: vue-dist-${{ github.sha }}
+          path: dist
+
+      - name: Add production's config.json
+        run: cp config/production.json dist/config.json
+
+      - name: Deploy to the production Worker
+        run: npx wrangler deploy --env production
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
