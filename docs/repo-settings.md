@@ -28,6 +28,7 @@ Secret scanning and push protection are on.
 ### Environments
 
 - `staging` (frontend#3): holds `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. Only the `deploy-staging` job uses it. It has no protection rules and no branch restriction.
+- `production` (frontend#6, created 2026-12-02): holds its own `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. Only the `deploy-production` job uses it. **Required reviewer: you**, with "prevent self-review" off (on, it would block every deploy on a one-person project). Deployment branches: `main` only. Its secrets reach the job only after you approve. Cloudflare tokens can't be limited to one Worker, though, so this protects the token, not the Worker itself (record 0003).
 
 ### Visibility and merging
 
