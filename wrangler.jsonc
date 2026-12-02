@@ -1,6 +1,6 @@
 // Cloudflare Workers static assets (record 0003): the built files only, no Worker script.
 // Each environment is its own Worker, named <name>-<env>. CI deploys staging on every merge to
-// main (frontend#3); production comes in frontend#6, from the same build.
+// main (frontend#3), then the same build to production after approval (frontend#6).
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "chaosdesk-app",
@@ -21,6 +21,13 @@
       // Version URLs for pull request previews (record 0004). An omitted value would leave
       // whatever Cloudflare already has, so it's written out.
       "preview_urls": true,
+    },
+    "production": {
+      "routes": [{ "pattern": "chaosdesk-app.nleffers.dev", "custom_domain": true }],
+      "workers_dev": false,
+      // No version or preview URLs for production: previews are on the staging Worker only
+      // (record 0004). Written out for the same reason as staging's.
+      "preview_urls": false,
     },
   },
 }
