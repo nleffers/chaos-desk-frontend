@@ -1,6 +1,6 @@
 # 0003: Frontend hosting
 
-Status: proposed, Nov 27, 2026.
+Status: accepted, Nov 27, 2026 (merged in #11); updated Dec 1 and Dec 2.
 
 ## Context
 
@@ -59,7 +59,7 @@ Confirmed in frontend#6 (first production deploy Dec 2):
 - CI's `deploy-production` job runs after `deploy-staging` on pushes to main, in the `production` GitHub environment, and in a `production` concurrency group that never cancels. That environment requires your approval, allows self-review, and accepts `main` only. The job downloads the same artifact, copies `config/production.json` to `config.json`, and runs `npx wrangler deploy --env production`.
 - Concurrency moved from the whole run to each job. Every run on main now ends with a production job waiting for approval. GitHub's docs don't say whether a waiting run holds a run-wide concurrency group, and if it did, later runs and their staging deploys would queue behind it. `build-and-test` keeps the old rule: it cancels superseded runs on pull requests only, and queues on main.
 - The production token is a separate token from the same template, with the same account-policy rule as staging's. It's held only in the `production` environment.
-- The first deploy (version 08555ea6) served the app, its client-side routes and production's `config.json`. Like staging on its first day, the domain was served by the Universal SSL wildcard at first.
+- The first deploy (version 08555ea6) served the app, its client-side routes and production's `config.json`. Like staging on its first day, the domain was served by the Universal SSL wildcard at first. By the next deploy, about an hour later, it had its own Advanced Certificate from Google Trust Services (`WE1`; `openssl s_client`, Dec 2). That was the first certificate issued under the CAA records added for API repo api#7.
 
 ## Proposed details
 

@@ -1,6 +1,6 @@
 # 0004: Visual-only previews
 
-Status: proposed, Nov 27, 2026.
+Status: accepted, Nov 27, 2026 (merged in #11); updated Dec 1.
 
 ## Context
 
