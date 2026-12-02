@@ -1,6 +1,6 @@
 # 0002: Frontend stack
 
-Status: proposed, Nov 27, 2026.
+Status: accepted, Nov 27, 2026 (merged in #11); updated Nov 30 and Dec 1.
 
 ## Context
 
