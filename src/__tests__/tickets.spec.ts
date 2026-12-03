@@ -17,7 +17,7 @@ vi.mock('@/api', async (importOriginal) => ({
 const request = vi.mocked(apiRequest)
 const signedIn = {
   user: { id: 1, email_address: 'ann@acme.test', role: 'admin' as const },
-  company: { id: 7, name: 'Acme' },
+  company: { id: 7, name: 'Acme', handle: 'acme' },
 }
 const twoTickets = [
   { id: 2, subject: 'Password reset', created_at: '2026-12-01T03:40:13.123Z' },

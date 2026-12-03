@@ -12,6 +12,8 @@ export interface User {
 export interface Company {
   id: number
   name: string
+  // The company's mail handle (API repo api#50).
+  handle: string
 }
 
 // What GET /session, POST /session and POST /registration return.

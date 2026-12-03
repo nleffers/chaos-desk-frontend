@@ -39,12 +39,14 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function signUp(
     companyName: string,
+    companyHandle: string,
     emailAddress: string,
     password: string,
   ): Promise<void> {
     set(
       await apiRequest<SignedIn>('POST', '/registration', {
         company_name: companyName,
+        company_handle: companyHandle,
         email_address: emailAddress,
         password,
       }),
