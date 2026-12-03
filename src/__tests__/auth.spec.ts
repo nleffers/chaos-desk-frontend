@@ -12,7 +12,7 @@ vi.mock('@/api', async (importOriginal) => ({
 const request = vi.mocked(apiRequest)
 const signedIn = {
   user: { id: 1, email_address: 'ann@acme.test', role: 'admin' as const },
-  company: { id: 7, name: 'Acme' },
+  company: { id: 7, name: 'Acme', handle: 'acme' },
 }
 
 describe('auth store', () => {
@@ -68,10 +68,11 @@ describe('auth store', () => {
     request.mockResolvedValue(signedIn)
     const auth = useAuthStore()
 
-    await auth.signUp('Acme', 'ann@acme.test', 'secret')
+    await auth.signUp('Acme', 'acme', 'ann@acme.test', 'secret')
 
     expect(request).toHaveBeenCalledWith('POST', '/registration', {
       company_name: 'Acme',
+      company_handle: 'acme',
       email_address: 'ann@acme.test',
       password: 'secret',
     })

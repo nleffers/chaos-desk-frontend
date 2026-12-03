@@ -19,7 +19,7 @@ vi.mock('@/api', async (importOriginal) => ({
 const request = vi.mocked(apiRequest)
 const signedIn = {
   user: { id: 1, email_address: 'ann@acme.test', role: 'admin' as const },
-  company: { id: 7, name: 'Acme' },
+  company: { id: 7, name: 'Acme', handle: 'acme' },
 }
 const SENT = 'If that address has an account, a reset link is on its way.'
 
