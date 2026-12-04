@@ -3,7 +3,7 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
 
-import { apiRequest, type Ticket } from '@/api'
+import { apiRequest, type Ticket, type TicketDetail } from '@/api'
 
 export const useTicketsStore = defineStore('tickets', () => {
   const tickets = ref<Ticket[]>([])
@@ -13,10 +13,17 @@ export const useTicketsStore = defineStore('tickets', () => {
     tickets.value = data.tickets
   }
 
+  // One ticket with its conversation (GET /tickets/:id). Returned, not kept: only the ticket
+  // screen uses it, and it's gone when that screen closes.
+  async function fetchOne(id: string): Promise<TicketDetail> {
+    const data = await apiRequest<{ ticket: TicketDetail }>('GET', `/tickets/${id}`)
+    return data.ticket
+  }
+
   // On sign-out, so the next company to sign in on this tab never sees this one's list.
   function clear(): void {
     tickets.value = []
   }
 
-  return { tickets, load, clear }
+  return { tickets, load, fetchOne, clear }
 })

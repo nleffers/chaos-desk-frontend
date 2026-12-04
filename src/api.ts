@@ -22,11 +22,36 @@ export interface SignedIn {
   company: Company
 }
 
+// The person who emailed the company. name is null when their email gave none.
+export interface Customer {
+  id: number
+  name: string | null
+  email_address: string
+}
+
 // One entry from GET /tickets. created_at is ISO 8601, in UTC.
 export interface Ticket {
   id: number
   subject: string
   created_at: string
+  customer: Customer
+}
+
+// Who wrote a message: the customer, or an agent (users have no name, so only the address).
+export type MessageAuthor =
+  ({ type: 'customer' } & Customer) | { type: 'agent'; id: number; email_address: string }
+
+// One message in a conversation. body is plain text, and may contain characters like < and &.
+export interface Message {
+  id: number
+  body: string
+  created_at: string
+  author: MessageAuthor
+}
+
+// What GET /tickets/:id returns: the ticket with its messages, oldest first.
+export interface TicketDetail extends Ticket {
+  messages: Message[]
 }
 
 // A failed call. status is the HTTP status, or 0 when the API couldn't be reached. message is the

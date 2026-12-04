@@ -66,6 +66,35 @@ describe('the auth guard', () => {
     expect(router.currentRoute.value.name).toBe('sign-in')
   })
 
+  it('opens a ticket by its id for a signed-in user', async () => {
+    request.mockResolvedValue(signedIn)
+    const router = makeRouter()
+
+    await router.push('/tickets/7')
+
+    expect(router.currentRoute.value.name).toBe('ticket')
+    expect(router.currentRoute.value.params.id).toBe('7')
+  })
+
+  it('sends a signed-out visitor from a ticket to sign-in', async () => {
+    request.mockRejectedValue(new ApiError(401, 'Not signed in.'))
+    const router = makeRouter()
+
+    await router.push('/tickets/7')
+
+    expect(router.currentRoute.value.name).toBe('sign-in')
+  })
+
+  it('sends a ticket address without a numeric id home', async () => {
+    request.mockResolvedValue(signedIn)
+    const router = makeRouter()
+
+    for (const path of ['/tickets/abc', '/tickets/7x', '/tickets/']) {
+      await router.push(path)
+      expect(router.currentRoute.value.name).toBe('home')
+    }
+  })
+
   it('sends an unknown path home', async () => {
     request.mockResolvedValue(signedIn)
     const router = makeRouter()
