@@ -3,7 +3,7 @@ import { onMounted, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 
 import { ApiError, errorMessage } from '@/api'
-import { formatDateTime } from '@/format'
+import { formatDateTime, personLabel, STATUS_LABELS } from '@/format'
 import { returnToSignIn } from '@/session'
 import { useAuthStore } from '@/stores/auth'
 import { useTicketsStore } from '@/stores/tickets'
@@ -62,6 +62,7 @@ async function signOut(): Promise<void> {
 
     <section aria-labelledby="tickets-heading">
       <h2 id="tickets-heading">Tickets</h2>
+      <p><RouterLink :to="{ name: 'new-ticket' }">New ticket</RouterLink></p>
       <p v-if="status === 'loading'">Loading…</p>
       <p v-else-if="status === 'failed'" role="alert">{{ loadError }}</p>
       <p v-else-if="tickets.tickets.length === 0">No tickets yet.</p>
@@ -70,8 +71,10 @@ async function signOut(): Promise<void> {
           <RouterLink :to="{ name: 'ticket', params: { id: ticket.id } }">{{
             ticket.subject
           }}</RouterLink>
-          <!-- The " · " keeps them apart: Vue drops a line break between two elements. -->
-          · <time :datetime="ticket.created_at">{{ formatDateTime(ticket.created_at) }}</time>
+          <!-- The " · "s keep them apart: Vue drops a line break between two elements. -->
+          · {{ STATUS_LABELS[ticket.status] }} ·
+          {{ ticket.assignee ? personLabel(ticket.assignee) : 'Unassigned' }} ·
+          <time :datetime="ticket.created_at">{{ formatDateTime(ticket.created_at) }}</time>
         </li>
       </ul>
     </section>

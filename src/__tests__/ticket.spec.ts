@@ -27,7 +27,9 @@ function ticketDetail(overrides: Partial<TicketDetail> = {}): TicketDetail {
     id: 7,
     subject: 'Printer on fire',
     created_at: '2026-12-01T09:00:00.000Z',
+    status: 'open',
     customer: zoe,
+    assignee: null,
     messages: [
       {
         id: 11,
@@ -164,7 +166,9 @@ describe('the ticket screen', () => {
     const wrapper = await mountAt('/tickets/7')
     await flushPromises()
 
-    expect(wrapper.find('section').text()).toContain('No messages yet.')
+    expect(wrapper.find('section[aria-labelledby="conversation-heading"]').text()).toContain(
+      'No messages yet.',
+    )
     expect(wrapper.find('ol').exists()).toBe(false)
   })
 
@@ -194,8 +198,10 @@ describe('the ticket screen', () => {
         {
           id: 7,
           subject: 'Printer on fire',
+          status: 'open',
           created_at: '2026-12-01T09:00:00.000Z',
           customer: zoe,
+          assignee: null,
         },
       ],
     })
@@ -368,6 +374,186 @@ describe('the ticket screen', () => {
       expect((wrapper.find('textarea').element as HTMLTextAreaElement).value).toBe('')
       expect(wrapper.findAll('li')).toHaveLength(2)
       expect(wrapper.text()).not.toContain('Fire is out.')
+      expect(wrapper.find('[role="status"]').exists()).toBe(false)
+    })
+  })
+
+  describe('status and assignee', () => {
+    const team = [
+      { id: 1, email_address: 'ann@acme.test', role: 'admin' as const },
+      { id: 2, email_address: 'bob@acme.test', role: 'agent' as const },
+    ]
+
+    // GET /users answers with the team (or users()), PATCH with patch(), any other GET with the
+    // ticket.
+    function api(
+      options: {
+        detail?: TicketDetail
+        patch?: (body: unknown) => Promise<unknown>
+        users?: () => Promise<unknown>
+      } = {},
+    ) {
+      request.mockImplementation((method, path, body) => {
+        if (method === 'PATCH') {
+          return options.patch
+            ? options.patch(body)
+            : Promise.reject(new Error('no PATCH expected'))
+        }
+        if (path === '/users') {
+          return options.users ? options.users() : Promise.resolve({ users: team })
+        }
+        return Promise.resolve({ ticket: options.detail ?? ticketDetail() })
+      })
+    }
+
+    function selectValue(wrapper: Awaited<ReturnType<typeof mountAt>>, name: string): string {
+      return (wrapper.find(`select[name="${name}"]`).element as HTMLSelectElement).value
+    }
+
+    it('shows the saved status and assignee, with the team to choose from', async () => {
+      api({
+        detail: ticketDetail({
+          status: 'pending',
+          assignee: { id: 2, email_address: 'bob@acme.test' },
+        }),
+      })
+      const wrapper = await mountAt('/tickets/7')
+      await flushPromises()
+
+      expect(selectValue(wrapper, 'status')).toBe('pending')
+      expect(selectValue(wrapper, 'assignee')).toBe('2')
+      const options = wrapper.findAll('select[name="assignee"] option').map((o) => o.text())
+      expect(options).toEqual(['Unassigned', 'ann@acme.test (admin)', 'bob@acme.test (agent)'])
+    })
+
+    it('saves a new status at once, sending only the status', async () => {
+      api({ patch: async () => ({ ticket: ticketDetail({ status: 'closed' }) }) })
+      const wrapper = await mountAt('/tickets/7')
+      await flushPromises()
+
+      await wrapper.find('select[name="status"]').setValue('closed')
+      await flushPromises()
+
+      expect(request).toHaveBeenCalledWith('PATCH', '/tickets/7', { status: 'closed' })
+      expect(selectValue(wrapper, 'status')).toBe('closed')
+      expect(wrapper.find('[role="status"]').text()).toBe('Saved.')
+    })
+
+    it('assigns someone, and unassigns with null', async () => {
+      let saved = ticketDetail()
+      api({
+        patch: async (body) => {
+          const id = (body as { assignee_id: number | null }).assignee_id
+          saved = ticketDetail({
+            assignee: id === null ? null : { id, email_address: 'bob@acme.test' },
+          })
+          return { ticket: saved }
+        },
+      })
+      const wrapper = await mountAt('/tickets/7')
+      await flushPromises()
+
+      await wrapper.find('select[name="assignee"]').setValue('2')
+      await flushPromises()
+      expect(request).toHaveBeenCalledWith('PATCH', '/tickets/7', { assignee_id: 2 })
+      expect(selectValue(wrapper, 'assignee')).toBe('2')
+
+      await wrapper.find('select[name="assignee"]').setValue('')
+      await flushPromises()
+      expect(request).toHaveBeenCalledWith('PATCH', '/tickets/7', { assignee_id: null })
+      expect(selectValue(wrapper, 'assignee')).toBe('')
+    })
+
+    it('holds both selects while a change is saving', async () => {
+      const pending = deferred<{ ticket: TicketDetail }>()
+      api({ patch: () => pending.promise })
+      const wrapper = await mountAt('/tickets/7')
+      await flushPromises()
+
+      await wrapper.find('select[name="status"]').setValue('pending')
+
+      expect(wrapper.find('select[name="status"]').attributes('disabled')).toBeDefined()
+      expect(wrapper.find('select[name="assignee"]').attributes('disabled')).toBeDefined()
+      pending.resolve({ ticket: ticketDetail({ status: 'pending' }) })
+      await flushPromises()
+      expect(wrapper.find('select[name="status"]').attributes('disabled')).toBeUndefined()
+    })
+
+    it("puts the saved value back and shows the API's message when a change is refused", async () => {
+      api({
+        patch: async () => {
+          throw new ApiError(422, 'Request failed (status 422)', [
+            'Assignee must be someone in your company',
+          ])
+        },
+      })
+      const wrapper = await mountAt('/tickets/7')
+      await flushPromises()
+
+      await wrapper.find('select[name="assignee"]').setValue('2')
+      await flushPromises()
+
+      expect(selectValue(wrapper, 'assignee')).toBe('')
+      expect(wrapper.find('section[aria-label="Status and assignee"] [role="alert"]').text()).toBe(
+        'Assignee must be someone in your company',
+      )
+      expect(wrapper.find('[role="status"]').exists()).toBe(false)
+    })
+
+    it('goes back to sign-in when the session has ended', async () => {
+      api({
+        patch: async () => {
+          throw new ApiError(401, 'Not signed in.')
+        },
+      })
+      const wrapper = await mountAt('/tickets/7')
+      await flushPromises()
+
+      await wrapper.find('select[name="status"]').setValue('closed')
+
+      await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('sign-in'))
+    })
+
+    it("shows the assignee as text when the team can't load, and status still works", async () => {
+      api({
+        detail: ticketDetail({ assignee: { id: 1, email_address: 'ann@acme.test' } }),
+        users: async () => {
+          throw new ApiError(0, "Can't reach the server. Try again in a moment.")
+        },
+        patch: async () => ({ ticket: ticketDetail({ status: 'closed' }) }),
+      })
+      const wrapper = await mountAt('/tickets/7')
+      await flushPromises()
+
+      expect(wrapper.find('select[name="assignee"]').exists()).toBe(false)
+      const section = wrapper.find('section[aria-label="Status and assignee"]')
+      expect(section.text()).toContain('Assignee: ann@acme.test')
+      expect(section.find('[role="alert"]').text()).toContain("Can't reach the server.")
+
+      await wrapper.find('select[name="status"]').setValue('closed')
+      await flushPromises()
+      expect(selectValue(wrapper, 'status')).toBe('closed')
+    })
+
+    it('ignores a change that finishes after moving to another ticket', async () => {
+      const pending = deferred<{ ticket: TicketDetail }>()
+      request.mockImplementation((method, path) => {
+        if (method === 'PATCH') return pending.promise
+        if (path === '/users') return Promise.resolve({ users: team })
+        const id = path === '/tickets/8' ? 8 : 7
+        return Promise.resolve({ ticket: ticketDetail({ id, subject: `Ticket ${id}` }) })
+      })
+      const wrapper = await mountAt('/tickets/7')
+      await flushPromises()
+
+      await wrapper.find('select[name="status"]').setValue('closed')
+      await router.push('/tickets/8')
+      await flushPromises()
+      pending.resolve({ ticket: ticketDetail({ id: 7, status: 'closed' }) })
+      await flushPromises()
+
+      expect(wrapper.find('h1').text()).toBe('Ticket 8')
+      expect(selectValue(wrapper, 'status')).toBe('open')
       expect(wrapper.find('[role="status"]').exists()).toBe(false)
     })
   })

@@ -3,7 +3,14 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
 
-import { apiRequest, type Message, type Ticket, type TicketDetail } from '@/api'
+import {
+  apiRequest,
+  type Message,
+  type NewTicket,
+  type Ticket,
+  type TicketChanges,
+  type TicketDetail,
+} from '@/api'
 
 export const useTicketsStore = defineStore('tickets', () => {
   const tickets = ref<Ticket[]>([])
@@ -27,10 +34,24 @@ export const useTicketsStore = defineStore('tickets', () => {
     return data.message
   }
 
+  // Status and assignee (PATCH /tickets/:id, API repo api#56). Returns the ticket as saved, with its
+  // conversation.
+  async function update(id: string, changes: TicketChanges): Promise<TicketDetail> {
+    const data = await apiRequest<{ ticket: TicketDetail }>('PATCH', `/tickets/${id}`, changes)
+    return data.ticket
+  }
+
+  // A ticket an agent opens (POST /tickets, API repo api#56). The API emails its first message to
+  // the customer and returns the new ticket.
+  async function create(fields: NewTicket): Promise<TicketDetail> {
+    const data = await apiRequest<{ ticket: TicketDetail }>('POST', '/tickets', fields)
+    return data.ticket
+  }
+
   // On sign-out, so the next company to sign in on this tab never sees this one's list.
   function clear(): void {
     tickets.value = []
   }
 
-  return { tickets, load, fetchOne, reply, clear }
+  return { tickets, load, fetchOne, reply, update, create, clear }
 })

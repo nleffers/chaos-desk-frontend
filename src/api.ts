@@ -29,12 +29,38 @@ export interface Customer {
   email_address: string
 }
 
-// One entry from GET /tickets. created_at is ISO 8601, in UTC.
+// Someone in the company, as an assignee (API repo api#56). Users have no name.
+export interface Person {
+  id: number
+  email_address: string
+}
+
+// A ticket's status (API repo api#56). New tickets are open; a customer's answer reopens one.
+export type TicketStatus = 'open' | 'pending' | 'closed'
+
+// One entry from GET /tickets. created_at is ISO 8601, in UTC. assignee is null when nobody is.
 export interface Ticket {
   id: number
   subject: string
+  status: TicketStatus
   created_at: string
   customer: Customer
+  assignee: Person | null
+}
+
+// What PATCH /tickets/:id changes: only the keys given. assignee_id: null unassigns.
+export interface TicketChanges {
+  status?: TicketStatus
+  assignee_id?: number | null
+}
+
+// What POST /tickets takes. assignee_id is left out to leave the ticket unassigned.
+export interface NewTicket {
+  customer_email_address: string
+  customer_name: string
+  subject: string
+  body: string
+  assignee_id?: number
 }
 
 // Who wrote a message: the customer, or an agent (users have no name, so only the address).

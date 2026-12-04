@@ -6,6 +6,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { ApiError, apiRequest } from '@/api'
 import { routes } from '@/router'
 import { useAuthStore } from '@/stores/auth'
+import { usePeopleStore } from '@/stores/people'
 import { useTicketsStore } from '@/stores/tickets'
 import HomeView from '@/views/HomeView.vue'
 
@@ -21,8 +22,22 @@ const signedIn = {
 }
 const zoe = { id: 3, name: 'Zoë Customer', email_address: 'zoe@example.test' }
 const twoTickets = [
-  { id: 2, subject: 'Password reset', created_at: '2026-12-01T03:40:13.123Z', customer: zoe },
-  { id: 1, subject: 'Printer on fire', created_at: '2026-11-30T09:15:00.000Z', customer: zoe },
+  {
+    id: 2,
+    subject: 'Password reset',
+    status: 'pending' as const,
+    created_at: '2026-12-01T03:40:13.123Z',
+    customer: zoe,
+    assignee: { id: 1, email_address: 'ann@acme.test' },
+  },
+  {
+    id: 1,
+    subject: 'Printer on fire',
+    status: 'open' as const,
+    created_at: '2026-11-30T09:15:00.000Z',
+    customer: zoe,
+    assignee: null,
+  },
 ]
 
 describe('tickets store', () => {
@@ -65,6 +80,36 @@ describe('tickets store', () => {
 
     expect(await useTicketsStore().reply('1', 'On our way.')).toEqual(message)
     expect(request).toHaveBeenCalledWith('POST', '/tickets/1/messages', { body: 'On our way.' })
+  })
+
+  it('changes a ticket with PATCH /tickets/:id and returns it as saved', async () => {
+    const saved = { ...twoTickets[1], status: 'closed', messages: [] }
+    request.mockResolvedValue({ ticket: saved })
+
+    expect(await useTicketsStore().update('1', { status: 'closed' })).toEqual(saved)
+    expect(request).toHaveBeenCalledWith('PATCH', '/tickets/1', { status: 'closed' })
+  })
+
+  it('opens a ticket with POST /tickets and returns it', async () => {
+    const created = { ...twoTickets[1], id: 3, messages: [] }
+    request.mockResolvedValue({ ticket: created })
+    const fields = {
+      customer_email_address: 'zoe@example.test',
+      customer_name: '',
+      subject: 'Visit',
+      body: 'Tuesday',
+    }
+
+    expect(await useTicketsStore().create(fields)).toEqual(created)
+    expect(request).toHaveBeenCalledWith('POST', '/tickets', fields)
+  })
+
+  it("fetches the company's people from GET /users without keeping them", async () => {
+    const users = [{ id: 1, email_address: 'ann@acme.test', role: 'admin' }]
+    request.mockResolvedValue({ users })
+
+    expect(await usePeopleStore().fetchAll()).toEqual(users)
+    expect(request).toHaveBeenCalledWith('GET', '/users')
   })
 })
 
@@ -111,9 +156,19 @@ describe('the ticket list screen', () => {
     expect(items[0]?.text()).toContain('Password reset')
     expect(items[1]?.text()).toContain('Printer on fire')
     // The subject and the time stay apart (Vue drops a line break between two elements).
-    expect(items[0]?.text()).toMatch(/^Password reset · \S/)
+    expect(items[0]?.text()).toMatch(/^Password reset · Pending · ann@acme\.test · \S/)
+    expect(items[1]?.text()).toMatch(/^Printer on fire · Open · Unassigned · \S/)
     expect(items[0]?.find('time').attributes('datetime')).toBe('2026-12-01T03:40:13.123Z')
     expect(items[0]?.find('time').text()).not.toBe('')
+  })
+
+  it('links to the new-ticket form', async () => {
+    request.mockResolvedValue({ tickets: [] })
+    const wrapper = await mountHome()
+    await flushPromises()
+
+    const link = wrapper.findAll('a').find((a) => a.text() === 'New ticket')
+    expect(link?.attributes('href')).toBe('/tickets/new')
   })
 
   it('links each ticket to its own screen', async () => {
