@@ -97,6 +97,8 @@ describe('the ticket list screen', () => {
     expect(items).toHaveLength(2)
     expect(items[0]?.text()).toContain('Password reset')
     expect(items[1]?.text()).toContain('Printer on fire')
+    // The subject and the time stay apart (Vue drops a line break between two elements).
+    expect(items[0]?.text()).toMatch(/^Password reset · \S/)
     expect(items[0]?.find('time').attributes('datetime')).toBe('2026-12-01T03:40:13.123Z')
     expect(items[0]?.find('time').text()).not.toBe('')
   })

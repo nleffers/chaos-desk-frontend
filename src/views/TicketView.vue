@@ -86,7 +86,8 @@ function authorLabel(author: MessageAuthor): string {
         <ol v-else>
           <li v-for="message in ticket.messages" :key="message.id">
             <p>
-              <strong>{{ authorLabel(message.author) }}</strong>
+              <!-- The " · " keeps them apart: Vue drops a line break between two elements. -->
+              <strong>{{ authorLabel(message.author) }}</strong> ·
               <time :datetime="message.created_at">{{ formatDateTime(message.created_at) }}</time>
             </p>
             <!-- Text, never HTML: Vue escapes it, so markup in an email is shown, not run. -->

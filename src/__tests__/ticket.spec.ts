@@ -99,6 +99,8 @@ describe('the ticket screen', () => {
     expect(items).toHaveLength(2)
     expect(items[0]?.find('strong').text()).toBe('Zoë Customer <zoe@example.test>')
     expect(items[1]?.find('strong').text()).toBe('ann@acme.test (agent)')
+    // The author and the time stay apart (Vue drops a line break between two elements).
+    expect(items[1]?.find('p').text()).toMatch(/^ann@acme\.test \(agent\) · \S/)
     expect(items[1]?.find('.body').text()).toBe('On our way.')
     expect(items[0]?.find('time').attributes('datetime')).toBe('2026-12-01T09:00:00.000Z')
     expect(items[0]?.find('time').text()).not.toBe('')
