@@ -9,8 +9,10 @@ const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 
-// The reset page comes here with ?reset=1 after setting a new password.
+// The reset page comes here with ?reset=1 after setting a new password, and the
+// accept-invitation page with ?invited=1 after an invited person chooses theirs.
 const justReset = computed(() => route.query.reset === '1')
+const justInvited = computed(() => route.query.invited === '1')
 
 const emailAddress = ref('')
 const password = ref('')
@@ -35,6 +37,9 @@ async function submit(): Promise<void> {
   <main>
     <h1>Sign in</h1>
     <p v-if="justReset" role="status">Your password has been reset. Sign in with the new one.</p>
+    <p v-if="justInvited" role="status">
+      Your account is ready. Sign in with your email address and new password.
+    </p>
     <form @submit.prevent="submit">
       <label>
         Email address

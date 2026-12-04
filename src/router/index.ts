@@ -33,6 +33,13 @@ export const routes: RouteRecordRaw[] = [
     component: () => import('@/views/TicketView.vue'),
     meta: { requiresAuth: true },
   },
+  // The company's people and, for admins, invitations (frontend#34).
+  {
+    path: '/team',
+    name: 'team',
+    component: () => import('@/views/TeamView.vue'),
+    meta: { requiresAuth: true },
+  },
   {
     path: '/sign-in',
     name: 'sign-in',
@@ -57,6 +64,13 @@ export const routes: RouteRecordRaw[] = [
     path: '/reset-password',
     name: 'reset-password',
     component: () => import('@/views/ResetPasswordView.vue'),
+  },
+  // The emailed invitation link (API repo api#57). Open to anyone, like the reset link: the person
+  // invited is signed out, but the link may be opened in a tab signed in as someone else.
+  {
+    path: '/accept-invitation',
+    name: 'accept-invitation',
+    component: () => import('@/views/AcceptInvitationView.vue'),
   },
   { path: '/:pathMatch(.*)*', redirect: { name: 'home' } },
 ]

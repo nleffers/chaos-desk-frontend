@@ -58,6 +58,7 @@ async function signOut(): Promise<void> {
         <button type="button" @click="signOut">Sign out</button>
       </p>
       <p v-if="signOutError" role="alert">{{ signOutError }}</p>
+      <nav><RouterLink :to="{ name: 'team' }">Team</RouterLink></nav>
     </header>
 
     <section aria-labelledby="tickets-heading">

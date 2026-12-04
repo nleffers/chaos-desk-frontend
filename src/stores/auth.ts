@@ -82,6 +82,12 @@ export const useAuthStore = defineStore('auth', () => {
     set(null)
   }
 
+  // POST /invitation_acceptance with the emailed token (API repo api#57): the invited person sets
+  // their password. Unlike a reset, the API ends no sessions, so this tab's state is left alone.
+  async function acceptInvitation(token: string, password: string): Promise<void> {
+    await apiRequest<void>('POST', '/invitation_acceptance', { token, password })
+  }
+
   // Forgets the user without asking the API, for when a call has just answered 401: the session
   // already ended on the server (expired, or signed out elsewhere).
   function clear(): void {
@@ -99,6 +105,7 @@ export const useAuthStore = defineStore('auth', () => {
     signOut,
     requestPasswordReset,
     resetPassword,
+    acceptInvitation,
     clear,
   }
 })

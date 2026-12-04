@@ -98,6 +98,32 @@ describe('the auth guard', () => {
     expect(signedOut.currentRoute.value.name).toBe('sign-in')
   })
 
+  it('opens the team page for a signed-in user, and sends a signed-out one to sign-in', async () => {
+    request.mockResolvedValue(signedIn)
+    const router = makeRouter()
+    await router.push('/team')
+    expect(router.currentRoute.value.name).toBe('team')
+
+    setActivePinia(createPinia())
+    request.mockRejectedValue(new ApiError(401, 'Not signed in.'))
+    const signedOutRouter = makeRouter()
+    await signedOutRouter.push('/team')
+    expect(signedOutRouter.currentRoute.value.name).toBe('sign-in')
+  })
+
+  it('opens the invitation link for anyone, signed in or not', async () => {
+    request.mockResolvedValue(signedIn)
+    const router = makeRouter()
+    await router.push('/accept-invitation#tok123')
+    expect(router.currentRoute.value.name).toBe('accept-invitation')
+
+    setActivePinia(createPinia())
+    request.mockRejectedValue(new ApiError(401, 'Not signed in.'))
+    const signedOutRouter = makeRouter()
+    await signedOutRouter.push('/accept-invitation#tok123')
+    expect(signedOutRouter.currentRoute.value.name).toBe('accept-invitation')
+  })
+
   it('sends a ticket address without a numeric id home', async () => {
     request.mockResolvedValue(signedIn)
     const router = makeRouter()

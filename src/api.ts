@@ -3,10 +3,21 @@
 // across origins (API repo records 0004 and 0005).
 import { getConfig } from '@/config'
 
+export type Role = 'admin' | 'agent'
+
 export interface User {
   id: number
   email_address: string
-  role: 'admin' | 'agent'
+  role: Role
+}
+
+// A pending invitation (API repo api#57): someone invited who hasn't set a password yet.
+// invitation_sent_at is ISO 8601, in UTC, and changes on every resend.
+export interface Invitation {
+  id: number
+  email_address: string
+  role: Role
+  invitation_sent_at: string
 }
 
 export interface Company {
