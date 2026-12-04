@@ -1,6 +1,6 @@
 # 0002: Frontend stack
 
-Status: accepted, Nov 27, 2026 (merged in #11); updated Nov 30, Dec 1 and Dec 3.
+Status: accepted, Nov 27, 2026 (merged in #11); updated Nov 30, Dec 1, Dec 3 and Dec 4.
 
 ## Context
 
@@ -72,6 +72,11 @@ Confirmed in frontend#31:
 - The ticket is held by its screen, not a store: only that screen uses it. The `tickets` store fetches it (`fetchOne`), so screens still reach the API only through stores. The screen shows "Loading…" on every visit and when the id changes, and only the newest request may fill it.
 - A failed load shows the API's message, as the list does; for a missing ticket, or another company's, that's "That ticket doesn't exist." A 401 clears both stores and goes to `/sign-in` (`src/session.ts`, shared with the list).
 - Message bodies are shown as text, never as HTML, with their line breaks kept (`white-space: pre-wrap`).
+
+Confirmed in frontend#32:
+
+- The reply form is on the ticket screen, under the conversation. The `tickets` store sends it (`reply`), and the screen appends the message the API returns, without reloading the ticket. The button is disabled while a reply is on its way; "Reply sent." follows success. A refusal shows the API's message and keeps the text in the box; a 401 goes to `/sign-in` as on loading.
+- A draft belongs to its ticket: an id change empties the box, and a reply that finishes after the screen moved on isn't added to the new ticket.
 
 ## Consequences
 

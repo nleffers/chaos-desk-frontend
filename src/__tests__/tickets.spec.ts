@@ -53,6 +53,19 @@ describe('tickets store', () => {
     expect(request).toHaveBeenCalledWith('GET', '/tickets/1')
     expect(tickets.tickets).toEqual([])
   })
+
+  it('posts a reply to POST /tickets/:id/messages and returns the saved message', async () => {
+    const message = {
+      id: 12,
+      body: 'On our way.',
+      created_at: '2026-12-04T09:00:00.000Z',
+      author: { type: 'agent' as const, id: 1, email_address: 'ann@acme.test' },
+    }
+    request.mockResolvedValue({ message })
+
+    expect(await useTicketsStore().reply('1', 'On our way.')).toEqual(message)
+    expect(request).toHaveBeenCalledWith('POST', '/tickets/1/messages', { body: 'On our way.' })
+  })
 })
 
 describe('the ticket list screen', () => {

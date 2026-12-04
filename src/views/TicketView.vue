@@ -17,6 +17,12 @@ const status = ref<'loading' | 'ready' | 'failed'>('loading')
 const ticket = ref<TicketDetail | null>(null)
 const loadError = ref<string | null>(null)
 
+// The reply form (frontend#32).
+const replyBody = ref('')
+const sending = ref(false)
+const replyError = ref<string | null>(null)
+const replySent = ref(false)
+
 // Vue Router keeps this screen when only the id changes, so watch the id rather than load once on
 // mount. Only the newest request may fill the screen: a slow answer for the previous id is ignored.
 let latestRequest = 0
@@ -36,6 +42,10 @@ async function loadTicket(id: string): Promise<void> {
   status.value = 'loading'
   ticket.value = null
   loadError.value = null
+  // A draft belongs to the ticket it was typed on, never the next one.
+  replyBody.value = ''
+  replyError.value = null
+  replySent.value = false
   try {
     const loaded = await tickets.fetchOne(id)
     if (request !== latestRequest) {
@@ -55,6 +65,38 @@ async function loadTicket(id: string): Promise<void> {
     // answer for another company's ticket, so this screen can't tell them apart either.
     loadError.value = errorMessage(caught)
     status.value = 'failed'
+  }
+}
+
+async function sendReply(): Promise<void> {
+  const current = ticket.value
+  if (!current) {
+    return
+  }
+  sending.value = true
+  replyError.value = null
+  replySent.value = false
+  try {
+    const message = await tickets.reply(String(current.id), replyBody.value)
+    // The screen may have moved to another ticket meanwhile: the reply is saved, but it isn't
+    // this ticket's, so it isn't shown here.
+    if (ticket.value?.id !== current.id) {
+      return
+    }
+    current.messages.push(message)
+    replyBody.value = ''
+    replySent.value = true
+  } catch (caught) {
+    if (caught instanceof ApiError && caught.status === 401) {
+      await returnToSignIn(router)
+      return
+    }
+    if (ticket.value?.id === current.id) {
+      // The text stays in the box, so nothing typed is lost.
+      replyError.value = errorMessage(caught)
+    }
+  } finally {
+    sending.value = false
   }
 }
 
@@ -95,6 +137,18 @@ function authorLabel(author: MessageAuthor): string {
           </li>
         </ol>
       </section>
+
+      <form aria-labelledby="reply-heading" @submit.prevent="sendReply">
+        <h2 id="reply-heading">Reply</h2>
+        <label>
+          Your reply
+          <textarea v-model="replyBody" name="body" rows="6" required @input="replySent = false" />
+        </label>
+        <p>The customer gets this by email.</p>
+        <p v-if="replyError" role="alert">{{ replyError }}</p>
+        <p v-if="replySent" role="status">Reply sent.</p>
+        <button type="submit" :disabled="sending">Send reply</button>
+      </form>
     </article>
   </main>
 </template>
