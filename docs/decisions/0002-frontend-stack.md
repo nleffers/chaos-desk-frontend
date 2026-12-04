@@ -85,6 +85,13 @@ Confirmed in frontend#33:
 - The company's people come from a `people` store (`GET /users`), returned, not kept, like a single ticket, so sign-out has nothing more to clear.
 - The new-ticket form sends the customer's address and name, subject, message and an optional assignee ("Unassigned" sends none), then goes to the new ticket. Errors from the API show together, and the fields keep what was typed.
 
+Confirmed in frontend#34:
+
+- `/team` (signed in only, linked from the home header) lists the company's active people for everyone. Admins also see pending invitations, each with when it was sent and Resend and Cancel buttons, and an invite form (email address, and Agent or Admin). An agent's page never asks for invitations, since the API would answer 403. The `people` store gained the four invitation calls, still returned, not kept.
+- Inviting adds the row, clears the form and says who was invited; a refusal ("That email address is already in use.") keeps the fields. Resending updates the sent time; cancelling removes the row. While one is on its way, every Resend and Cancel is disabled. A 404 means the invitation already went (cancelled elsewhere, or accepted), so the list reloads.
+- `/accept-invitation` (open to anyone) reads the token from the `#` and removes it from the address bar and history, as the reset page does. Success goes to `/sign-in?invited=1`, which says the account is ready. No token, or a link the API refuses, swaps the form for a message saying an admin can send a new invitation; a refused password keeps the form.
+- Accepting in a tab signed in as someone else stays on the page and says so, with a Sign out button, since sign-in is for signed-out visitors and would bounce home. The API ends no sessions on accepting, so the auth store leaves this tab's session alone.
+
 ## Consequences
 
 - Better: official, widely documented tools; each piece is small enough to explain; one scaffold sets up lint, format and tests consistently.

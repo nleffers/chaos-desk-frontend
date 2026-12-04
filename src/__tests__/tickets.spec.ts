@@ -171,6 +171,15 @@ describe('the ticket list screen', () => {
     expect(link?.attributes('href')).toBe('/tickets/new')
   })
 
+  it('links to the team page', async () => {
+    request.mockResolvedValue({ tickets: [] })
+    const wrapper = await mountHome()
+    await flushPromises()
+
+    const link = wrapper.findAll('a').find((a) => a.text() === 'Team')
+    expect(link?.attributes('href')).toBe('/team')
+  })
+
   it('links each ticket to its own screen', async () => {
     request.mockResolvedValue({ tickets: twoTickets })
     const wrapper = await mountHome()
