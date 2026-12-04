@@ -19,6 +19,13 @@ export const routes: RouteRecordRaw[] = [
     component: () => import('@/views/HomeView.vue'),
     meta: { requiresAuth: true },
   },
+  // An agent opens a ticket (frontend#33). "new" isn't digits, so it never matches the route below.
+  {
+    path: '/tickets/new',
+    name: 'new-ticket',
+    component: () => import('@/views/NewTicketView.vue'),
+    meta: { requiresAuth: true },
+  },
   // One ticket and its conversation. Digits only: any other id falls through to the redirect home.
   {
     path: '/tickets/:id(\\d+)',

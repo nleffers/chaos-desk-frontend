@@ -85,6 +85,19 @@ describe('the auth guard', () => {
     expect(router.currentRoute.value.name).toBe('sign-in')
   })
 
+  it('opens the new-ticket form for a signed-in user, and sends a signed-out one to sign-in', async () => {
+    request.mockResolvedValue(signedIn)
+    const router = makeRouter()
+    await router.push('/tickets/new')
+    expect(router.currentRoute.value.name).toBe('new-ticket')
+
+    request.mockRejectedValue(new ApiError(401, 'Not signed in.'))
+    const signedOut = makeRouter()
+    setActivePinia(createPinia())
+    await signedOut.push('/tickets/new')
+    expect(signedOut.currentRoute.value.name).toBe('sign-in')
+  })
+
   it('sends a ticket address without a numeric id home', async () => {
     request.mockResolvedValue(signedIn)
     const router = makeRouter()

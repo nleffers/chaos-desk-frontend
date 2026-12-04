@@ -1,6 +1,6 @@
 # 0002: Frontend stack
 
-Status: accepted, Nov 27, 2026 (merged in #11); updated Nov 30, Dec 1, Dec 3 and Dec 4.
+Status: accepted, Nov 27, 2026 (merged in #11); updated Nov 30, Dec 1, Dec 3 and Dec 4 (twice).
 
 ## Context
 
@@ -77,6 +77,13 @@ Confirmed in frontend#32:
 
 - The reply form is on the ticket screen, under the conversation. The `tickets` store sends it (`reply`), and the screen appends the message the API returns, without reloading the ticket. The button is disabled while a reply is on its way; "Reply sent." follows success. A refusal shows the API's message and keeps the text in the box; a 401 goes to `/sign-in` as on loading.
 - A draft belongs to its ticket: an id change empties the box, and a reply that finishes after the screen moved on isn't added to the new ticket.
+
+Confirmed in frontend#33:
+
+- The list shows each ticket's status and assignee ("Unassigned" when nobody), and links to a new-ticket form at `/tickets/new` (signed in only).
+- On the ticket screen, status and assignee are two selects that save as soon as a value is picked (`PATCH /tickets/:id`, sending only that key), with "Saved." or the API's message. A refused change goes back to the saved value by itself, because Vue checks a bound `value` against the page on every redraw (Vue 3.5.46's `patchProps`). If the company's people can't load, the assignee shows as text and status still works.
+- The company's people come from a `people` store (`GET /users`), returned, not kept, like a single ticket, so sign-out has nothing more to clear.
+- The new-ticket form sends the customer's address and name, subject, message and an optional assignee ("Unassigned" sends none), then goes to the new ticket. Errors from the API show together, and the fields keep what was typed.
 
 ## Consequences
 
