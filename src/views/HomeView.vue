@@ -70,7 +70,8 @@ async function signOut(): Promise<void> {
           <RouterLink :to="{ name: 'ticket', params: { id: ticket.id } }">{{
             ticket.subject
           }}</RouterLink>
-          <time :datetime="ticket.created_at">{{ formatDateTime(ticket.created_at) }}</time>
+          <!-- The " · " keeps them apart: Vue drops a line break between two elements. -->
+          · <time :datetime="ticket.created_at">{{ formatDateTime(ticket.created_at) }}</time>
         </li>
       </ul>
     </section>
