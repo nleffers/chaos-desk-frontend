@@ -1,6 +1,6 @@
 # 0002: Frontend stack
 
-Status: accepted, Nov 27, 2026 (merged in #11); updated Nov 30 and Dec 1.
+Status: accepted, Nov 27, 2026 (merged in #11); updated Nov 30, Dec 1 and Dec 3.
 
 ## Context
 
@@ -65,6 +65,13 @@ Confirmed in frontend#5:
 
 - The ticket list is a Pinia store, `tickets`, loaded from `GET /tickets` and shown at `/`. The screen shows "Loading…" on every visit until the list arrives, so an older list is never shown as current. It shows "No tickets yet." when the list is empty, and the API's message if loading fails.
 - A 401 from a call means the session ended on the server: the screen clears both stores and goes to `/sign-in`. Sign-out also clears the ticket list, so the next company to sign in on that tab never sees the previous one's.
+
+Confirmed in frontend#31:
+
+- Ticket detail is `/tickets/:id` (signed in only), and each row on the list links to it. The id must be digits; any other goes home like an unknown path.
+- The ticket is held by its screen, not a store: only that screen uses it. The `tickets` store fetches it (`fetchOne`), so screens still reach the API only through stores. The screen shows "Loading…" on every visit and when the id changes, and only the newest request may fill it.
+- A failed load shows the API's message, as the list does; for a missing ticket, or another company's, that's "That ticket doesn't exist." A 401 clears both stores and goes to `/sign-in` (`src/session.ts`, shared with the list).
+- Message bodies are shown as text, never as HTML, with their line breaks kept (`white-space: pre-wrap`).
 
 ## Consequences
 

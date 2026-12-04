@@ -19,6 +19,13 @@ export const routes: RouteRecordRaw[] = [
     component: () => import('@/views/HomeView.vue'),
     meta: { requiresAuth: true },
   },
+  // One ticket and its conversation. Digits only: any other id falls through to the redirect home.
+  {
+    path: '/tickets/:id(\\d+)',
+    name: 'ticket',
+    component: () => import('@/views/TicketView.vue'),
+    meta: { requiresAuth: true },
+  },
   {
     path: '/sign-in',
     name: 'sign-in',

@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 
-import { ApiError, errorMessage, type Ticket } from '@/api'
+import { ApiError, errorMessage } from '@/api'
+import { formatDateTime } from '@/format'
+import { returnToSignIn } from '@/session'
 import { useAuthStore } from '@/stores/auth'
 import { useTicketsStore } from '@/stores/tickets'
 
@@ -16,12 +18,6 @@ const status = ref<'loading' | 'ready' | 'failed'>('loading')
 const loadError = ref<string | null>(null)
 const signOutError = ref<string | null>(null)
 
-const openedAt = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-
-function opened(ticket: Ticket): string {
-  return openedAt.format(new Date(ticket.created_at))
-}
-
 onMounted(loadTickets)
 
 async function loadTickets(): Promise<void> {
@@ -33,9 +29,7 @@ async function loadTickets(): Promise<void> {
   } catch (caught) {
     // The session ended on the server (expired, or signed out elsewhere): start again at sign-in.
     if (caught instanceof ApiError && caught.status === 401) {
-      auth.clear()
-      tickets.clear()
-      await router.push({ name: 'sign-in' })
+      await returnToSignIn(router)
       return
     }
     loadError.value = errorMessage(caught)
@@ -73,8 +67,10 @@ async function signOut(): Promise<void> {
       <p v-else-if="tickets.tickets.length === 0">No tickets yet.</p>
       <ul v-else>
         <li v-for="ticket in tickets.tickets" :key="ticket.id">
-          {{ ticket.subject }}
-          <time :datetime="ticket.created_at">{{ opened(ticket) }}</time>
+          <RouterLink :to="{ name: 'ticket', params: { id: ticket.id } }">{{
+            ticket.subject
+          }}</RouterLink>
+          <time :datetime="ticket.created_at">{{ formatDateTime(ticket.created_at) }}</time>
         </li>
       </ul>
     </section>

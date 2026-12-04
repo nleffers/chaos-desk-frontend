@@ -19,9 +19,10 @@ const signedIn = {
   user: { id: 1, email_address: 'ann@acme.test', role: 'admin' as const },
   company: { id: 7, name: 'Acme', handle: 'acme' },
 }
+const zoe = { id: 3, name: 'Zoë Customer', email_address: 'zoe@example.test' }
 const twoTickets = [
-  { id: 2, subject: 'Password reset', created_at: '2026-12-01T03:40:13.123Z' },
-  { id: 1, subject: 'Printer on fire', created_at: '2026-11-30T09:15:00.000Z' },
+  { id: 2, subject: 'Password reset', created_at: '2026-12-01T03:40:13.123Z', customer: zoe },
+  { id: 1, subject: 'Printer on fire', created_at: '2026-11-30T09:15:00.000Z', customer: zoe },
 ]
 
 describe('tickets store', () => {
@@ -40,6 +41,16 @@ describe('tickets store', () => {
     expect(tickets.tickets).toEqual(twoTickets)
 
     tickets.clear()
+    expect(tickets.tickets).toEqual([])
+  })
+
+  it('fetches one ticket from GET /tickets/:id without keeping it', async () => {
+    const detail = { ...twoTickets[1], messages: [] }
+    request.mockResolvedValue({ ticket: detail })
+    const tickets = useTicketsStore()
+
+    expect(await tickets.fetchOne('1')).toEqual(detail)
+    expect(request).toHaveBeenCalledWith('GET', '/tickets/1')
     expect(tickets.tickets).toEqual([])
   })
 })
@@ -88,6 +99,16 @@ describe('the ticket list screen', () => {
     expect(items[1]?.text()).toContain('Printer on fire')
     expect(items[0]?.find('time').attributes('datetime')).toBe('2026-12-01T03:40:13.123Z')
     expect(items[0]?.find('time').text()).not.toBe('')
+  })
+
+  it('links each ticket to its own screen', async () => {
+    request.mockResolvedValue({ tickets: twoTickets })
+    const wrapper = await mountHome()
+    await flushPromises()
+
+    const links = wrapper.findAll('li a')
+    expect(links.map((link) => link.text())).toEqual(['Password reset', 'Printer on fire'])
+    expect(links.map((link) => link.attributes('href'))).toEqual(['/tickets/2', '/tickets/1'])
   })
 
   it("shows the API's message when the list can't be loaded", async () => {
