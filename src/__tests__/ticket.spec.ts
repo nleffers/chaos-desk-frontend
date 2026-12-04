@@ -225,4 +225,150 @@ describe('the ticket screen', () => {
     expect(request).toHaveBeenCalledWith('GET', '/tickets/8')
     expect(wrapper.find('h1').text()).toBe('Ticket eight')
   })
+
+  describe('the reply form', () => {
+    const sentReply = {
+      id: 13,
+      body: 'Fire is out.',
+      created_at: '2026-12-01T09:30:00.000Z',
+      author: { type: 'agent' as const, id: 1, email_address: 'ann@acme.test' },
+    }
+
+    // GET answers with the ticket; POST with whatever the test gives.
+    function answer(post: () => Promise<unknown>, detail: TicketDetail = ticketDetail()) {
+      request.mockImplementation((method) =>
+        method === 'POST' ? post() : Promise.resolve({ ticket: detail }),
+      )
+    }
+
+    async function typeAndSend(
+      wrapper: Awaited<ReturnType<typeof mountAt>>,
+      text = 'Fire is out.',
+    ) {
+      await wrapper.find('textarea').setValue(text)
+      await wrapper.find('form').trigger('submit')
+    }
+
+    it('sends the reply for this ticket', async () => {
+      answer(async () => ({ message: sentReply }))
+      const wrapper = await mountAt('/tickets/7')
+      await flushPromises()
+
+      await typeAndSend(wrapper)
+      await flushPromises()
+
+      expect(request).toHaveBeenCalledWith('POST', '/tickets/7/messages', { body: 'Fire is out.' })
+    })
+
+    it('adds the sent reply to the conversation, empties the box and says so', async () => {
+      answer(async () => ({ message: sentReply }))
+      const wrapper = await mountAt('/tickets/7')
+      await flushPromises()
+
+      await typeAndSend(wrapper)
+      await flushPromises()
+
+      const items = wrapper.findAll('li')
+      expect(items).toHaveLength(3)
+      expect(items[2]?.find('strong').text()).toBe('ann@acme.test (agent)')
+      expect(items[2]?.find('.body').text()).toBe('Fire is out.')
+      expect((wrapper.find('textarea').element as HTMLTextAreaElement).value).toBe('')
+      expect(wrapper.find('[role="status"]').text()).toBe('Reply sent.')
+    })
+
+    it('offers the form on a ticket with no messages, and the reply replaces "No messages yet."', async () => {
+      answer(async () => ({ message: sentReply }), ticketDetail({ messages: [] }))
+      const wrapper = await mountAt('/tickets/7')
+      await flushPromises()
+      expect(wrapper.text()).toContain('No messages yet.')
+
+      await typeAndSend(wrapper)
+      await flushPromises()
+
+      expect(wrapper.text()).not.toContain('No messages yet.')
+      expect(wrapper.findAll('li')).toHaveLength(1)
+    })
+
+    it("can't be sent twice while the first is on its way", async () => {
+      const pending = deferred<{ message: typeof sentReply }>()
+      answer(() => pending.promise)
+      const wrapper = await mountAt('/tickets/7')
+      await flushPromises()
+
+      await typeAndSend(wrapper)
+
+      expect(wrapper.find('button[type="submit"]').attributes('disabled')).toBeDefined()
+      pending.resolve({ message: sentReply })
+      await flushPromises()
+      expect(wrapper.find('button[type="submit"]').attributes('disabled')).toBeUndefined()
+    })
+
+    it("shows the API's message and keeps the text when the reply is refused", async () => {
+      answer(async () => {
+        throw new ApiError(422, 'Request failed (status 422)', ["Body can't be blank"])
+      })
+      const wrapper = await mountAt('/tickets/7')
+      await flushPromises()
+
+      await typeAndSend(wrapper, '   ')
+      await flushPromises()
+
+      expect(wrapper.find('form [role="alert"]').text()).toBe("Body can't be blank")
+      expect((wrapper.find('textarea').element as HTMLTextAreaElement).value).toBe('   ')
+      expect(wrapper.findAll('li')).toHaveLength(2)
+      expect(wrapper.find('[role="status"]').exists()).toBe(false)
+    })
+
+    it("shows the API's message when the API can't be reached", async () => {
+      answer(async () => {
+        throw new ApiError(0, "Can't reach the server. Try again in a moment.")
+      })
+      const wrapper = await mountAt('/tickets/7')
+      await flushPromises()
+
+      await typeAndSend(wrapper)
+      await flushPromises()
+
+      expect(wrapper.find('form [role="alert"]').text()).toBe(
+        "Can't reach the server. Try again in a moment.",
+      )
+      expect((wrapper.find('textarea').element as HTMLTextAreaElement).value).toBe('Fire is out.')
+    })
+
+    it('goes back to sign-in when the session has ended', async () => {
+      answer(async () => {
+        throw new ApiError(401, 'Not signed in.')
+      })
+      const wrapper = await mountAt('/tickets/7')
+      await flushPromises()
+
+      await typeAndSend(wrapper)
+
+      await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('sign-in'))
+      expect(useAuthStore().signedIn).toBe(false)
+    })
+
+    it('clears the box for the next ticket, and keeps a late reply off it', async () => {
+      const pending = deferred<{ message: typeof sentReply }>()
+      request.mockImplementation((method, path) => {
+        if (method === 'POST') return pending.promise
+        const id = path === '/tickets/8' ? 8 : 7
+        return Promise.resolve({ ticket: ticketDetail({ id, subject: `Ticket ${id}` }) })
+      })
+      const wrapper = await mountAt('/tickets/7')
+      await flushPromises()
+
+      await typeAndSend(wrapper, 'For ticket 7')
+      await router.push('/tickets/8')
+      await flushPromises()
+      pending.resolve({ message: sentReply })
+      await flushPromises()
+
+      expect(wrapper.find('h1').text()).toBe('Ticket 8')
+      expect((wrapper.find('textarea').element as HTMLTextAreaElement).value).toBe('')
+      expect(wrapper.findAll('li')).toHaveLength(2)
+      expect(wrapper.text()).not.toContain('Fire is out.')
+      expect(wrapper.find('[role="status"]').exists()).toBe(false)
+    })
+  })
 })
