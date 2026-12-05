@@ -3,7 +3,7 @@
 // date and sign-out has nothing to clear.
 import { defineStore } from 'pinia'
 
-import { apiRequest, type Invitation, type Role, type User } from '@/api'
+import { apiRequest, type Invitation, type Role, type User, type UserSession } from '@/api'
 
 export const usePeopleStore = defineStore('people', () => {
   // Active people only: someone invited appears here once they've accepted.
@@ -60,7 +60,25 @@ export const usePeopleStore = defineStore('people', () => {
     return data.user
   }
 
+  // A user's sessions (API repo api#60), admins only. Ending your own current session signs you
+  // out.
+  async function fetchSessions(userId: number): Promise<UserSession[]> {
+    const data = await apiRequest<{ sessions: UserSession[] }>('GET', `/users/${userId}/sessions`)
+    return data.sessions
+  }
+
+  async function endSession(userId: number, sessionId: number): Promise<void> {
+    await apiRequest<void>('DELETE', `/users/${userId}/sessions/${sessionId}`)
+  }
+
+  async function endAllSessions(userId: number): Promise<void> {
+    await apiRequest<void>('DELETE', `/users/${userId}/sessions`)
+  }
+
   return {
+    fetchSessions,
+    endSession,
+    endAllSessions,
     fetchAll,
     fetchInvitations,
     invite,

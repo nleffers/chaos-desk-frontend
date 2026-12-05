@@ -66,6 +66,20 @@ export const useAuthStore = defineStore('auth', () => {
     set(null)
   }
 
+  // "Sign out everywhere" (API repo api#60): ends every session this user has, this one included.
+  // As with signOut, a 401 means this session had already ended, so the local state is cleared
+  // either way.
+  async function signOutEverywhere(): Promise<void> {
+    try {
+      await apiRequest<void>('DELETE', '/session', { everywhere: true })
+    } catch (error) {
+      if (!(error instanceof ApiError && error.status === 401)) {
+        throw error
+      }
+    }
+    set(null)
+  }
+
   // POST /password. The API answers the same way for any address, so the screen shows its message
   // as it is.
   async function requestPasswordReset(emailAddress: string): Promise<string> {
@@ -103,6 +117,7 @@ export const useAuthStore = defineStore('auth', () => {
     signIn,
     signUp,
     signOut,
+    signOutEverywhere,
     requestPasswordReset,
     resetPassword,
     acceptInvitation,
