@@ -38,9 +38,18 @@ async function loadTickets(): Promise<void> {
 }
 
 async function signOut(): Promise<void> {
+  await leave(() => auth.signOut())
+}
+
+// Every session this user has, this one included (frontend#36, API repo api#60).
+async function signOutEverywhere(): Promise<void> {
+  await leave(() => auth.signOutEverywhere())
+}
+
+async function leave(signingOut: () => Promise<void>): Promise<void> {
   signOutError.value = null
   try {
-    await auth.signOut()
+    await signingOut()
     tickets.clear()
     await router.push({ name: 'sign-in' })
   } catch (caught) {
@@ -56,6 +65,7 @@ async function signOut(): Promise<void> {
       <p>
         Signed in as {{ auth.user?.email_address }}
         <button type="button" @click="signOut">Sign out</button>
+        <button type="button" @click="signOutEverywhere">Sign out everywhere</button>
       </p>
       <p v-if="signOutError" role="alert">{{ signOutError }}</p>
       <nav><RouterLink :to="{ name: 'team' }">Team</RouterLink></nav>

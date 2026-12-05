@@ -98,6 +98,12 @@ Confirmed in frontend#35:
 - Changing yourself: demoting yourself re-reads `GET /session`, so the admin parts of the page go away at once; deactivating yourself asks first (it signs you out everywhere) and then goes to sign-in, since the API has deleted that session. Deactivating someone else asks nothing: reactivating undoes it.
 - `User` gains an optional `deactivated_at`: the people endpoints send it, `GET /session` doesn't. The `people` store gained `fetchDeactivated`, `changeRole`, `deactivate` and `reactivate`, still returned, not kept.
 
+Confirmed in frontend#36:
+
+- "Sign out everywhere" sits beside Sign out in the home header for every user (`DELETE /session` with `everywhere: true`), then clears the ticket list and goes to sign-in, like Sign out.
+- Admins reach a person's sessions from a Sessions link on the team page: `/team/:userId/sessions` (signed in only, loaded on demand). Each line shows a browser label ("Chrome on macOS", the raw user agent on hover), the address, when it signed in and when it was last seen, and "(this session)" for the one in use; End per session and End all. Ending someone else's asks nothing; anything that ends this browser's own session asks first, then goes to sign-in. After an end the list reloads; a 404 reloads too; an agent who opens the address sees the API's 403 message.
+- The browser label is a small hand-written function in `format.ts`, checked in MDN's order (Edge, Opera, Firefox, Chrome, then Safari, since the later ones' tokens appear in the earlier ones' strings), with "Unknown browser" for anything else. Chrome freezes its platform string, so only the operating system's name is shown. MDN warns user-agent detection is unreliable; it's used for display only.
+
 ## Consequences
 
 - Better: official, widely documented tools; each piece is small enough to explain; one scaffold sets up lint, format and tests consistently.

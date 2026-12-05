@@ -30,6 +30,18 @@ export interface Company {
   handle: string
 }
 
+// One of a user's signed-in sessions, as an admin sees it (API repo api#60). user_agent is the raw
+// string the browser sent (format.ts turns it into a label); current marks the session making the
+// request.
+export interface UserSession {
+  id: number
+  ip_address: string | null
+  user_agent: string | null
+  created_at: string
+  last_seen_at: string
+  current: boolean
+}
+
 // What GET /session, POST /session and POST /registration return.
 export interface SignedIn {
   user: User

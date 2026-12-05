@@ -40,6 +40,13 @@ export const routes: RouteRecordRaw[] = [
     component: () => import('@/views/TeamView.vue'),
     meta: { requiresAuth: true },
   },
+  // One person's signed-in sessions, for admins (frontend#36). Digits only, like a ticket's id.
+  {
+    path: '/team/:userId(\\d+)/sessions',
+    name: 'user-sessions',
+    component: () => import('@/views/UserSessionsView.vue'),
+    meta: { requiresAuth: true },
+  },
   {
     path: '/sign-in',
     name: 'sign-in',

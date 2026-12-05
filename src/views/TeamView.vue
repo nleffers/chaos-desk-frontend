@@ -255,6 +255,10 @@ async function act(action: () => Promise<void>): Promise<void> {
               </select>
               ·
               <button type="button" :disabled="busy" @click="deactivate(person)">Deactivate</button>
+              ·
+              <RouterLink :to="{ name: 'user-sessions', params: { userId: person.id } }"
+                >Sessions</RouterLink
+              >
             </template>
             <template v-else>{{ personLabel(person) }}</template>
           </li>
