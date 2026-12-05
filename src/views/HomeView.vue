@@ -91,3 +91,40 @@ async function leave(signingOut: () => Promise<void>): Promise<void> {
     </section>
   </main>
 </template>
+
+<style scoped>
+/* The header bar: the company's name on the left, who's signed in on the right, then the nav */
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-3);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--color-line);
+}
+
+header h1 {
+  margin: 0 auto 0 0;
+}
+
+header p {
+  margin: 0;
+}
+
+header p:not([role]) {
+  color: var(--color-muted);
+}
+
+/* Vue drops the space between the two buttons, written on separate lines. (Not a shared rule:
+   CSS's "+" ignores text, so it would also widen "Resend · Cancel" on the team page.) */
+header button + button {
+  margin-left: var(--space-2);
+}
+
+/* A sign-out error gets its own line */
+header p[role='alert'],
+header nav {
+  flex-basis: 100%;
+}
+</style>

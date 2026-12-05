@@ -1,0 +1,141 @@
+/* What several screens share (frontend#45, record 0002). Rules that only one screen needs live in
+   that screen's <style scoped> block instead. The selectors are elements, roles and aria labels,
+   not classes: the templates' markup already says what each part is. */
+
+@import './base.css';
+
+/* Every screen is one <main>, centred */
+main {
+  max-width: var(--page-width);
+  margin: 0 auto;
+  padding: var(--space-4) var(--space-3) var(--space-5);
+}
+
+/* Buttons. A submit button is the form's main action, so it's filled. */
+button {
+  font: inherit;
+  font-size: var(--text-small);
+  padding: 0.3rem 0.8rem;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-field-border);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+button:hover {
+  border-color: var(--color-muted);
+}
+
+button[type='submit'] {
+  color: var(--color-accent-text);
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+button:disabled,
+input:disabled,
+select:disabled,
+textarea:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Fields */
+input,
+select,
+textarea {
+  font: inherit;
+  padding: 0.3rem 0.5rem;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-field-border);
+  border-radius: var(--radius);
+}
+
+/* Forms: a panel, each label above its field, the field full width */
+form {
+  max-width: var(--form-width);
+  margin-bottom: var(--space-3);
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+}
+
+form > h2:first-child {
+  margin-top: 0;
+}
+
+label {
+  display: block;
+  margin-bottom: var(--space-3);
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+
+label > input,
+label > select,
+label > textarea {
+  display: block;
+  width: 100%;
+  margin-top: var(--space-1);
+  padding: 0.45rem 0.6rem;
+  font-size: 1rem;
+  font-weight: 400;
+  background: var(--color-bg);
+}
+
+/* A form's hints ("The customer gets this by email.") */
+form p:not([role]) {
+  color: var(--color-muted);
+  font-size: var(--text-small);
+}
+
+/* Lists of things (tickets, people, invitations, sessions): one box, a row each */
+main > ul,
+section > ul {
+  list-style: none;
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  color: var(--color-muted);
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+}
+
+main > ul > li,
+section > ul > li {
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--color-line);
+}
+
+main > ul > li:first-child,
+section > ul > li:first-child {
+  border-top: 0;
+}
+
+/* A row's first link is what the row is about (a ticket's subject) */
+li > a:first-child {
+  font-weight: 600;
+}
+
+/* What the screens report: problems (role="alert") and outcomes (role="status") */
+[role='alert'] {
+  color: var(--color-danger);
+}
+
+p[role='alert'],
+p[role='status'] {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+}
+
+p[role='alert'] {
+  background: var(--color-danger-bg);
+}
+
+p[role='status'] {
+  color: var(--color-ok);
+  background: var(--color-ok-bg);
+}

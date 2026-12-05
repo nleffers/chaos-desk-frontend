@@ -1,6 +1,6 @@
 # 0002: Frontend stack
 
-Status: accepted, Nov 27, 2026 (merged in #11); updated Nov 30, Dec 1, Dec 3 and Dec 4 (twice).
+Status: accepted, Nov 27, 2026 (merged in #11); updated Nov 30, Dec 1, Dec 3, Dec 4 (twice) and Dec 5 (styling, frontend#45).
 
 ## Context
 
@@ -17,6 +17,10 @@ Status: accepted, Nov 27, 2026 (merged in #11); updated Nov 30, Dec 1, Dec 3 and
 | React | Rejected for this app | Vue is the stack you know best, so the new learning goes into production work; React gets its own project (the customer portal, then project C) |
 | Nuxt | Rejected | Built around server rendering and its own server; the app is a static bundle behind runtime config, so most of Nuxt goes unused |
 | Plain JavaScript | Rejected | API response shapes and config are exactly where types catch mistakes; the cost is small with create-vue |
+| Styling: our own hand-written stylesheet | Chosen (Dec 5) | It looked best in a side-by-side mock-up of our real screens (ticket list, ticket, team page) |
+| Styling: a classless stylesheet (Pico CSS 2.1.1, Simple.css 2.3.7) | Rejected | Shown in the same mock-up. Pico also centres only `body > main` and makes every select full width, so it would have needed our own rules anyway |
+| Styling: Tailwind | Not tried | Not mocked up |
+| Styling: a component library (Vuetify, PrimeVue…) | Not tried | Not mocked up |
 
 ## Decision
 
@@ -28,6 +32,7 @@ Status: accepted, Nov 27, 2026 (merged in #11); updated Nov 30, Dec 1, Dec 3 and
 - **API calls through `fetch`**, wrapped in one small module that prefixes `apiUrl` and sets `credentials: 'include'`. No HTTP client library until something needs one.
 - **Dev server on a fixed port.** `server.port: 5173` set explicitly with `server.strictPort: true`, so the port the API's development CORS allowlist depends on is written down in the config, and Vite exits if it's taken instead of quietly moving to a port the allowlist doesn't include. Same principle as config.json validation (record 0001): fail loudly, not quietly.
 - **Playwright: not yet.** It arrives with the end-to-end tests, which aren't in week one.
+- **Styling: our own stylesheet,** with no CSS framework or component library (frontend#45). Shared rules in `src/assets/` (create-vue's layout), and rules for one screen scoped in that screen's component.
 
 ## Versions
 
@@ -104,11 +109,21 @@ Confirmed in frontend#36:
 - Admins reach a person's sessions from a Sessions link on the team page: `/team/:userId/sessions` (signed in only, loaded on demand). Each line shows a browser label ("Chrome on macOS", the raw user agent on hover), the address, when it signed in and when it was last seen, and "(this session)" for the one in use; End per session and End all. Ending someone else's asks nothing; anything that ends this browser's own session asks first, then goes to sign-in. After an end the list reloads; a 404 reloads too; an agent who opens the address sees the API's 403 message.
 - The browser label is a small hand-written function in `format.ts`, checked in MDN's order (Edge, Opera, Firefox, Chrome, then Safari, since the later ones' tokens appear in the earlier ones' strings), with "Unknown browser" for anything else. Chrome freezes its platform string, so only the operating system's name is shown. MDN warns user-agent detection is unreliable; it's used for display only.
 
+Confirmed in frontend#45:
+
+- `src/assets/base.css` holds the variables (colours, spacing, type, radius, widths) and element defaults; `src/assets/main.css` imports it and holds what several screens share (page width, buttons, fields, forms, lists as rows, alert and status messages); `main.ts` imports `main.css` first, as create-vue does. HomeView (the header bar) and TicketView (the status bar, message cards and a full-width reply form) add scoped rules.
+- The selectors are elements, roles and aria labels, not classes, and no template changed. The tests didn't change either: Vitest doesn't process CSS by default (`css: { include: [] }`).
+- A dark palette follows the operating system's setting (`prefers-color-scheme`). Text is at least 4.5:1 and field borders at least 3:1 against their backgrounds, in both palettes (WCAG AA).
+- The build emits one stylesheet linked from `index.html`, plus a small one with each screen that has scoped rules, loaded with that screen. All are hashed, under the `/assets/*` cache rule (record 0003).
+- CSS's `+` ignores text between elements, so a shared `button + button` gap also widened "Resend · Cancel"; it's scoped to the home header, the one place two buttons touch.
+- Checked by headless Chrome screenshots of every screen at 1024 and 390 pixels wide, light and dark: the signed-out screens with no API, the signed-in ones against the API on a throwaway database.
+
 ## Consequences
 
 - Better: official, widely documented tools; each piece is small enough to explain; one scaffold sets up lint, format and tests consistently.
 - Worse: several majors are recent (Vite 8, vue-router 5, Pinia 4), so answers found online may describe older versions.
 - Worse: two linters to configure. A rule turned off in one may still run in the other.
+- Styling: no dependency to update; the markup was already semantic, so the stylesheet needs no classes; every rule is ours to read and explain. Worse: every new screen's look is ours to write, and nothing checks it automatically (the tests don't see CSS).
 
 ## Revisit when
 

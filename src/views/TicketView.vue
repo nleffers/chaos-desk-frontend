@@ -275,8 +275,70 @@ function authorLabel(author: MessageAuthor): string {
 </template>
 
 <style scoped>
+/* The opening line: who it's from and when */
+article > p:first-of-type {
+  color: var(--color-muted);
+}
+
+/* Status and assignee: one bar, the two selects side by side, wrapping on a phone */
+section[aria-label='Status and assignee'] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+}
+
+section[aria-label='Status and assignee'] label,
+section[aria-label='Status and assignee'] p {
+  margin: 0;
+}
+
+section[aria-label='Status and assignee'] select {
+  width: auto;
+  max-width: 100%;
+}
+
+/* The conversation: one card per message */
+ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+
+ol > li {
+  padding: var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+}
+
+/* Who wrote it and when */
+ol > li > p:first-child {
+  margin-bottom: var(--space-2);
+  color: var(--color-muted);
+  font-size: var(--text-small);
+}
+
+ol > li strong {
+  color: var(--color-text);
+}
+
 /* Keep the email's own line breaks and indentation, and still wrap long lines. */
 .body {
+  margin: 0;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* The reply form: set apart from the conversation, and as wide as it */
+form {
+  max-width: none;
+  margin-top: var(--space-5);
 }
 </style>
