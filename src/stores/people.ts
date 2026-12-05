@@ -1,5 +1,5 @@
 // The company's people (GET /users, API repo api#56) and, for admins, pending invitations (API
-// repo api#57). Returned, not kept: each screen asks when it opens, so the lists are never out of
+// repo api#57), role changes and deactivation (API repo api#59). Returned, not kept: each screen asks when it opens, so the lists are never out of
 // date and sign-out has nothing to clear.
 import { defineStore } from 'pinia'
 
@@ -37,5 +37,38 @@ export const usePeopleStore = defineStore('people', () => {
     await apiRequest<void>('DELETE', `/invitations/${id}`)
   }
 
-  return { fetchAll, fetchInvitations, invite, resendInvitation, cancelInvitation }
+  // The four below (API repo api#59) are admin-only too. The API refuses demoting or deactivating
+  // the company's last active admin with a 422.
+  async function fetchDeactivated(): Promise<User[]> {
+    const data = await apiRequest<{ users: User[] }>('GET', '/users?deactivated=1')
+    return data.users
+  }
+
+  async function changeRole(id: number, role: Role): Promise<User> {
+    const data = await apiRequest<{ user: User }>('PATCH', `/users/${id}`, { role })
+    return data.user
+  }
+
+  // Ends all their sessions at once.
+  async function deactivate(id: number): Promise<User> {
+    const data = await apiRequest<{ user: User }>('POST', `/users/${id}/deactivate`)
+    return data.user
+  }
+
+  async function reactivate(id: number): Promise<User> {
+    const data = await apiRequest<{ user: User }>('POST', `/users/${id}/reactivate`)
+    return data.user
+  }
+
+  return {
+    fetchAll,
+    fetchInvitations,
+    invite,
+    resendInvitation,
+    cancelInvitation,
+    fetchDeactivated,
+    changeRole,
+    deactivate,
+    reactivate,
+  }
 })

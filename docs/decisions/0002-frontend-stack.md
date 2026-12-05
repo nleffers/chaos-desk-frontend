@@ -92,6 +92,12 @@ Confirmed in frontend#34:
 - `/accept-invitation` (open to anyone) reads the token from the `#` and removes it from the address bar and history, as the reset page does. Success goes to `/sign-in?invited=1`, which says the account is ready. No token, or a link the API refuses, swaps the form for a message saying an admin can send a new invitation; a refused password keeps the form.
 - Accepting in a tab signed in as someone else stays on the page and says so, with a Sign out button, since sign-in is for signed-out visitors and would bounce home. The API ends no sessions on accepting, so the auth store leaves this tab's session alone.
 
+Confirmed in frontend#35:
+
+- On `/team`, an admin's People list has, per person, a Role select (Agent/Admin) that saves on change (`PATCH /users/:id`) and a Deactivate button; a Deactivated section lists who and when (`GET /users?deactivated=1`) with Reactivate. A change moves the person between the lists and says what happened. The API's refusal, like "A company needs at least one active admin.", shows in the People section and the select goes back by itself (Vue re-checks a bound `value` on every redraw). While any change is on its way, every role select and button that makes one is disabled; a 404 reloads both lists. Agents keep the plain list and never ask for the deactivated people.
+- Changing yourself: demoting yourself re-reads `GET /session`, so the admin parts of the page go away at once; deactivating yourself asks first (it signs you out everywhere) and then goes to sign-in, since the API has deleted that session. Deactivating someone else asks nothing: reactivating undoes it.
+- `User` gains an optional `deactivated_at`: the people endpoints send it, `GET /session` doesn't. The `people` store gained `fetchDeactivated`, `changeRole`, `deactivate` and `reactivate`, still returned, not kept.
+
 ## Consequences
 
 - Better: official, widely documented tools; each piece is small enough to explain; one scaffold sets up lint, format and tests consistently.
