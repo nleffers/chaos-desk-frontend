@@ -9,6 +9,9 @@ export interface User {
   id: number
   email_address: string
   role: Role
+  // When an admin deactivated them (API repo api#59), or null. The people endpoints send it;
+  // GET /session doesn't, so it's optional.
+  deactivated_at?: string | null
 }
 
 // A pending invitation (API repo api#57): someone invited who hasn't set a password yet.

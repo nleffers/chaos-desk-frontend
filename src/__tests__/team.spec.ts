@@ -55,6 +55,8 @@ describe('the team page', () => {
       if (method === 'GET' && path === '/invitations') {
         return Promise.resolve({ invitations: [cat, dan] })
       }
+      // frontend#35: the admin's page also lists deactivated people (team_people.spec.ts).
+      if (method === 'GET' && path === '/users?deactivated=1') return Promise.resolve({ users: [] })
       return Promise.reject(new Error(`unexpected ${method} ${path}`))
     })
   }

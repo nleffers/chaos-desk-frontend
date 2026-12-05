@@ -8,9 +8,10 @@ import { returnToSignIn } from '@/session'
 import { useAuthStore } from '@/stores/auth'
 import { usePeopleStore } from '@/stores/people'
 
-// The company's people, and for admins, invitations (frontend#34, API repo api#57). Everyone sees
-// the active people; only admins see pending invitations and the invite form, so an agent's page
-// never asks for them (the API would answer 403).
+// The company's people, and for admins, invitations (frontend#34, API repo api#57) and role
+// changes and deactivation (frontend#35, API repo api#59). Everyone sees the active people; only
+// admins see the controls, pending invitations, the deactivated people and the invite form, so an
+// agent's page never asks for what the API would refuse them (403).
 const auth = useAuthStore()
 const people = usePeopleStore()
 const router = useRouter()
@@ -23,6 +24,13 @@ const team = ref<User[]>([])
 const teamStatus = ref<Load>('loading')
 const teamError = ref<string | null>(null)
 
+const deactivated = ref<User[]>([])
+const deactivatedStatus = ref<Load>('loading')
+const deactivatedError = ref<string | null>(null)
+// A role change, deactivation or reactivation that failed, e.g. the API's "A company needs at
+// least one active admin."
+const peopleError = ref<string | null>(null)
+
 const invitations = ref<Invitation[]>([])
 const invitationsStatus = ref<Load>('loading')
 const invitationsError = ref<string | null>(null)
@@ -30,7 +38,8 @@ const invitationsError = ref<string | null>(null)
 // What the last action did ("Invitation sent to …"), and a resend or cancel that failed.
 const notice = ref<string | null>(null)
 const actionError = ref<string | null>(null)
-// A resend or cancel is on its way: every Resend and Cancel button waits for it.
+// A change is on its way (resend, cancel, a role, deactivate, reactivate): every button and select
+// that makes one waits for it.
 const busy = ref(false)
 
 const emailAddress = ref('')
@@ -42,6 +51,7 @@ onMounted(() => {
   void loadTeam()
   if (isAdmin.value) {
     void loadInvitations()
+    void loadDeactivated()
   }
 })
 
@@ -66,6 +76,18 @@ async function loadTeam(): Promise<void> {
   }
 }
 
+async function loadDeactivated(): Promise<void> {
+  deactivatedStatus.value = 'loading'
+  try {
+    deactivated.value = await people.fetchDeactivated()
+    deactivatedStatus.value = 'ready'
+  } catch (caught) {
+    if (await sessionEnded(caught)) return
+    deactivatedError.value = errorMessage(caught)
+    deactivatedStatus.value = 'failed'
+  }
+}
+
 async function loadInvitations(): Promise<void> {
   invitationsStatus.value = 'loading'
   try {
@@ -79,7 +101,7 @@ async function loadInvitations(): Promise<void> {
 }
 
 // By email address, as the API lists them.
-function byEmailAddress(a: Invitation, b: Invitation): number {
+function byEmailAddress(a: { email_address: string }, b: { email_address: string }): number {
   return a.email_address.localeCompare(b.email_address)
 }
 
@@ -119,6 +141,70 @@ async function cancel(invitation: Invitation): Promise<void> {
   })
 }
 
+function isMe(person: User): boolean {
+  return person.id === auth.user?.id
+}
+
+// The select keeps showing the saved role: if the API refuses (the last admin, say), the redraw
+// that shows the error puts it back.
+async function changeRole(person: User, role: Role): Promise<void> {
+  await actOnPeople(async () => {
+    const updated = await people.changeRole(person.id, role)
+    team.value = team.value.map((p) => (p.id === updated.id ? updated : p))
+    notice.value = `${updated.email_address} is now ${role === 'admin' ? 'an admin' : 'an agent'}.`
+    // Demoting yourself: re-read who's signed in, so the admin parts of this page go away.
+    if (isMe(updated)) {
+      await auth.fetchSession()
+    }
+  })
+}
+
+async function deactivate(person: User): Promise<void> {
+  // Deactivating yourself ends your own session, so ask first.
+  if (isMe(person) && !window.confirm('This signs you out everywhere. Deactivate yourself?')) {
+    return
+  }
+  await actOnPeople(async () => {
+    const updated = await people.deactivate(person.id)
+    if (isMe(updated)) {
+      await returnToSignIn(router)
+      return
+    }
+    team.value = team.value.filter((p) => p.id !== updated.id)
+    deactivated.value = [...deactivated.value, updated].sort(byEmailAddress)
+    notice.value = `${updated.email_address} deactivated. They've been signed out everywhere.`
+  })
+}
+
+async function reactivate(person: User): Promise<void> {
+  await actOnPeople(async () => {
+    const updated = await people.reactivate(person.id)
+    deactivated.value = deactivated.value.filter((p) => p.id !== updated.id)
+    team.value = [...team.value, updated].sort(byEmailAddress)
+    notice.value = `${updated.email_address} reactivated. They can sign in again.`
+  })
+}
+
+// The people changes share this. A 404 means the person moved on (deactivated, reactivated or
+// gone elsewhere), so both lists are reloaded to match.
+async function actOnPeople(action: () => Promise<void>): Promise<void> {
+  busy.value = true
+  notice.value = null
+  peopleError.value = null
+  actionError.value = null
+  try {
+    await action()
+  } catch (caught) {
+    if (await sessionEnded(caught)) return
+    peopleError.value = errorMessage(caught)
+    if (caught instanceof ApiError && caught.status === 404) {
+      await Promise.all([loadTeam(), loadDeactivated()])
+    }
+  } finally {
+    busy.value = false
+  }
+}
+
 // Resend and cancel share this. A 404 means the invitation is gone (cancelled elsewhere, or
 // accepted), so the list is reloaded to match.
 async function act(action: () => Promise<void>): Promise<void> {
@@ -151,12 +237,51 @@ async function act(action: () => Promise<void>): Promise<void> {
       <p v-else-if="teamStatus === 'failed'" role="alert">
         Couldn't load the team: {{ teamError }}
       </p>
-      <ul v-else>
-        <li v-for="person in team" :key="person.id">{{ personLabel(person) }}</li>
-      </ul>
+      <template v-else>
+        <p v-if="peopleError" role="alert">{{ peopleError }}</p>
+        <ul>
+          <li v-for="person in team" :key="person.id">
+            <template v-if="isAdmin">
+              <!-- The " · "s keep them apart: Vue drops a line break between two elements. -->
+              {{ person.email_address }} ·
+              <select
+                :value="person.role"
+                :aria-label="`Role for ${person.email_address}`"
+                :disabled="busy"
+                @change="changeRole(person, ($event.target as HTMLSelectElement).value as Role)"
+              >
+                <option value="agent">Agent</option>
+                <option value="admin">Admin</option>
+              </select>
+              ·
+              <button type="button" :disabled="busy" @click="deactivate(person)">Deactivate</button>
+            </template>
+            <template v-else>{{ personLabel(person) }}</template>
+          </li>
+        </ul>
+      </template>
     </section>
 
     <template v-if="isAdmin">
+      <section aria-labelledby="deactivated-heading">
+        <h2 id="deactivated-heading">Deactivated</h2>
+        <p v-if="deactivatedStatus === 'loading'">Loading…</p>
+        <p v-else-if="deactivatedStatus === 'failed'" role="alert">
+          Couldn't load the deactivated people: {{ deactivatedError }}
+        </p>
+        <p v-else-if="deactivated.length === 0">Nobody is deactivated.</p>
+        <ul v-else>
+          <li v-for="person in deactivated" :key="person.id">
+            {{ personLabel(person) }} · deactivated
+            <time v-if="person.deactivated_at" :datetime="person.deactivated_at">{{
+              formatDateTime(person.deactivated_at)
+            }}</time>
+            ·
+            <button type="button" :disabled="busy" @click="reactivate(person)">Reactivate</button>
+          </li>
+        </ul>
+      </section>
+
       <section aria-labelledby="invitations-heading">
         <h2 id="invitations-heading">Pending invitations</h2>
         <p v-if="actionError" role="alert">{{ actionError }}</p>
