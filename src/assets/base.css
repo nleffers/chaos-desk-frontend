@@ -1,0 +1,92 @@
+/* The app's variables and element defaults (frontend#45, record 0002). main.css imports this file,
+   and main.ts imports main.css. Every colour, space and size used anywhere comes from here. */
+
+:root {
+  /* Colours. Text pairs are at least 4.5:1 and field borders at least 3:1 against the backgrounds
+     they sit on (WCAG AA), in both palettes. */
+  --color-bg: #f6f7f9;
+  --color-surface: #ffffff;
+  --color-text: #1c2330;
+  --color-muted: #5d6676;
+  --color-line: #d8dde5;
+  --color-field-border: #7d8798;
+  --color-accent: #2456c4;
+  --color-accent-text: #ffffff;
+  --color-danger: #b42318;
+  --color-danger-bg: #fdecea;
+  --color-ok: #146c2e;
+  --color-ok-bg: #e6f4ea;
+
+  /* Spacing, from tight to loose */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 1rem;
+  --space-4: 1.5rem;
+  --space-5: 2.5rem;
+
+  /* Type and shape */
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --text-small: 0.9rem;
+  --radius: 6px;
+  --page-width: 56rem;
+  --form-width: 36rem;
+
+  /* Lets the browser draw scrollbars and native controls to match */
+  color-scheme: light dark;
+}
+
+/* The dark palette, used when the operating system is set to dark */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #13161b;
+    --color-surface: #1b1f26;
+    --color-text: #e5e8ed;
+    --color-muted: #9aa3b1;
+    --color-line: #313744;
+    --color-field-border: #6b7486;
+    --color-accent: #7ea4ff;
+    --color-accent-text: #0d1117;
+    --color-danger: #ff8f85;
+    --color-danger-bg: #3a1d1b;
+    --color-ok: #7fd49d;
+    --color-ok-bg: #15301f;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: 1rem/1.5 var(--font);
+}
+
+h1 {
+  font-size: 1.6rem;
+  line-height: 1.2;
+  margin: 0 0 var(--space-3);
+}
+
+h2 {
+  font-size: 1.15rem;
+  line-height: 1.3;
+  margin: var(--space-5) 0 var(--space-2);
+}
+
+p {
+  margin: 0 0 var(--space-3);
+}
+
+a {
+  color: var(--color-accent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}

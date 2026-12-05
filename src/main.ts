@@ -1,3 +1,6 @@
+// The app's stylesheet (frontend#45), first, as create-vue places it.
+import './assets/main.css'
+
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 
