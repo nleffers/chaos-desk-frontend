@@ -327,7 +327,7 @@ describe('sign out everywhere', () => {
 
   it('ends every session, forgets the tickets, and goes to sign-in', async () => {
     request.mockImplementation(async (method, path) => {
-      if (method === 'GET' && path === '/tickets') return { tickets: [] }
+      if (method === 'GET' && path === '/tickets?limit=50') return { tickets: [] }
       if (method === 'DELETE' && path === '/session') return undefined
       throw new Error(`unexpected ${method} ${path}`)
     })
@@ -345,7 +345,7 @@ describe('sign out everywhere', () => {
 
   it("shows the error and stays signed in when it can't reach the server", async () => {
     request.mockImplementation(async (method, path) => {
-      if (method === 'GET' && path === '/tickets') return { tickets: [] }
+      if (method === 'GET' && path === '/tickets?limit=50') return { tickets: [] }
       throw new ApiError(0, "Can't reach the server. Try again in a moment.")
     })
     const wrapper = await mountHome()
