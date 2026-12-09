@@ -16,6 +16,10 @@ const router = useRouter()
 // 'loading' on every visit, so a list from before is never shown as current.
 const status = ref<'loading' | 'ready' | 'failed'>('loading')
 const loadError = ref<string | null>(null)
+// "Load older tickets" (frontend#48): on its way, and why the last press failed. A failure keeps
+// the list already shown, so the agent can press again.
+const loadingOlder = ref(false)
+const olderError = ref<string | null>(null)
 const signOutError = ref<string | null>(null)
 
 onMounted(loadTickets)
@@ -23,6 +27,7 @@ onMounted(loadTickets)
 async function loadTickets(): Promise<void> {
   status.value = 'loading'
   loadError.value = null
+  olderError.value = null
   try {
     await tickets.load()
     status.value = 'ready'
@@ -34,6 +39,22 @@ async function loadTickets(): Promise<void> {
     }
     loadError.value = errorMessage(caught)
     status.value = 'failed'
+  }
+}
+
+async function loadOlderTickets(): Promise<void> {
+  loadingOlder.value = true
+  olderError.value = null
+  try {
+    await tickets.loadOlder()
+  } catch (caught) {
+    if (caught instanceof ApiError && caught.status === 401) {
+      await returnToSignIn(router)
+      return
+    }
+    olderError.value = errorMessage(caught)
+  } finally {
+    loadingOlder.value = false
   }
 }
 
@@ -88,6 +109,15 @@ async function leave(signingOut: () => Promise<void>): Promise<void> {
           <time :datetime="ticket.created_at">{{ formatDateTime(ticket.created_at) }}</time>
         </li>
       </ul>
+      <!-- Only while older tickets exist: the API says so with next_before. -->
+      <template v-if="status === 'ready' && tickets.nextBefore !== null">
+        <p>
+          <button type="button" :disabled="loadingOlder" @click="loadOlderTickets">
+            {{ loadingOlder ? 'Loading…' : 'Load older tickets' }}
+          </button>
+        </p>
+        <p v-if="olderError" role="alert">{{ olderError }}</p>
+      </template>
     </section>
   </main>
 </template>

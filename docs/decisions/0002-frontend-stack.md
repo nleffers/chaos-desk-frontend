@@ -118,6 +118,12 @@ Confirmed in frontend#45:
 - CSS's `+` ignores text between elements, so a shared `button + button` gap also widened "Resend · Cancel"; it's scoped to the home header, the one place two buttons touch.
 - Checked by headless Chrome screenshots of every screen at 1024 and 390 pixels wide, light and dark: the signed-out screens with no API, the signed-in ones against the API on a throwaway database.
 
+Confirmed in frontend#48:
+
+- The ticket list loads 50 tickets at a time, newest first (`GET /tickets?limit=50`, API repo api#97). `limit` is always sent, since the API pages only when asked until API repo api#104. The `tickets` store keeps the API's `next_before` as `nextBefore`; `loadOlder` asks `&before=<nextBefore>` and adds the page below. An answer without `next_before` counts as the end.
+- Moving through the list is a "Load older tickets" button under it (Nick, Dec 9), shown while `nextBefore` isn't null. While a page is on its way it's disabled and reads "Loading…". A failed page shows the API's message under it and keeps the list already shown; a 401 goes to sign-in as on the first load. New tickets appear on the next visit, as before.
+- The store drops an answer that left before the latest `load` or `clear`, so a page arriving after sign-out or a reload never lands in the list. That also covers the first page, which could refill a cleared list before.
+
 ## Consequences
 
 - Better: official, widely documented tools; each piece is small enough to explain; one scaffold sets up lint, format and tests consistently.

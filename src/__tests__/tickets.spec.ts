@@ -39,6 +39,24 @@ const twoTickets = [
     assignee: null,
   },
 ]
+// On the second page, older than both.
+const olderTicket = {
+  id: 0,
+  subject: 'Lost my login',
+  status: 'closed' as const,
+  created_at: '2026-11-29T12:00:00.000Z',
+  customer: zoe,
+  assignee: null,
+}
+
+// A promise the test settles when it chooses, to answer a request after something else happened.
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((settle) => {
+    resolve = settle
+  })
+  return { promise, resolve }
+}
 
 describe('tickets store', () => {
   beforeEach(() => {
@@ -46,17 +64,75 @@ describe('tickets store', () => {
     request.mockReset()
   })
 
-  it('loads the list from GET /tickets, and clears it', async () => {
+  it('loads the newest page from GET /tickets?limit=50, and clears it', async () => {
+    request.mockResolvedValue({ tickets: twoTickets, next_before: 1 })
+    const tickets = useTicketsStore()
+
+    await tickets.load()
+
+    expect(request).toHaveBeenCalledWith('GET', '/tickets?limit=50')
+    expect(tickets.tickets).toEqual(twoTickets)
+    expect(tickets.nextBefore).toBe(1)
+
+    tickets.clear()
+    expect(tickets.tickets).toEqual([])
+    expect(tickets.nextBefore).toBeNull()
+  })
+
+  it('adds the next, older page below, until the API says it was the last', async () => {
+    const tickets = useTicketsStore()
+    request.mockResolvedValueOnce({ tickets: twoTickets, next_before: 1 })
+    await tickets.load()
+
+    request.mockResolvedValueOnce({ tickets: [olderTicket], next_before: null })
+    await tickets.loadOlder()
+
+    expect(request).toHaveBeenLastCalledWith('GET', '/tickets?limit=50&before=1')
+    expect(tickets.tickets).toEqual([...twoTickets, olderTicket])
+    expect(tickets.nextBefore).toBeNull()
+
+    await tickets.loadOlder()
+    expect(request).toHaveBeenCalledTimes(2)
+  })
+
+  it('treats an answer without next_before as the end, as from an API without paging', async () => {
     request.mockResolvedValue({ tickets: twoTickets })
     const tickets = useTicketsStore()
 
     await tickets.load()
 
-    expect(request).toHaveBeenCalledWith('GET', '/tickets')
-    expect(tickets.tickets).toEqual(twoTickets)
+    expect(tickets.nextBefore).toBeNull()
+  })
 
+  it('drops a page that arrives after the list was cleared', async () => {
+    const tickets = useTicketsStore()
+    request.mockResolvedValueOnce({ tickets: twoTickets, next_before: 1 })
+    await tickets.load()
+    const older = deferred<unknown>()
+    request.mockReturnValueOnce(older.promise)
+
+    const loading = tickets.loadOlder()
     tickets.clear()
+    older.resolve({ tickets: [olderTicket], next_before: null })
+    await loading
+
     expect(tickets.tickets).toEqual([])
+    expect(tickets.nextBefore).toBeNull()
+  })
+
+  it('drops a first page that arrives after a newer load', async () => {
+    const tickets = useTicketsStore()
+    const first = deferred<unknown>()
+    request.mockReturnValueOnce(first.promise)
+    request.mockResolvedValueOnce({ tickets: [olderTicket], next_before: null })
+
+    const stale = tickets.load()
+    await tickets.load()
+    first.resolve({ tickets: twoTickets, next_before: 1 })
+    await stale
+
+    expect(tickets.tickets).toEqual([olderTicket])
+    expect(tickets.nextBefore).toBeNull()
   })
 
   it('fetches one ticket from GET /tickets/:id without keeping it', async () => {
@@ -213,7 +289,7 @@ describe('the ticket list screen', () => {
 
   it("clears the list on sign-out, so the next company never sees this one's", async () => {
     request.mockImplementation(async (_method, path) =>
-      path === '/tickets' ? { tickets: twoTickets } : undefined,
+      path === '/tickets?limit=50' ? { tickets: twoTickets } : undefined,
     )
     const wrapper = await mountHome()
     await flushPromises()
@@ -223,5 +299,85 @@ describe('the ticket list screen', () => {
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('sign-in'))
     expect(request).toHaveBeenCalledWith('DELETE', '/session')
     expect(useTicketsStore().tickets).toEqual([])
+  })
+
+  // frontend#48: older tickets a page at a time.
+  describe('Load older tickets', () => {
+    const olderButton = (wrapper: Awaited<ReturnType<typeof mountHome>>) =>
+      wrapper.findAll('section button').find((button) => button.text() === 'Load older tickets')
+
+    it('is offered only while older tickets exist', async () => {
+      request.mockResolvedValue({ tickets: twoTickets, next_before: 1 })
+      const offered = await mountHome()
+      await flushPromises()
+      expect(olderButton(offered)?.exists()).toBe(true)
+
+      request.mockResolvedValue({ tickets: twoTickets, next_before: null })
+      const atTheEnd = await mountHome()
+      await flushPromises()
+      expect(atTheEnd.find('section button').exists()).toBe(false)
+    })
+
+    it('adds the next page below the list, then goes away at the end', async () => {
+      request.mockResolvedValueOnce({ tickets: twoTickets, next_before: 1 })
+      request.mockResolvedValueOnce({ tickets: [olderTicket], next_before: null })
+      const wrapper = await mountHome()
+      await flushPromises()
+
+      await olderButton(wrapper)!.trigger('click')
+      await flushPromises()
+
+      expect(request).toHaveBeenLastCalledWith('GET', '/tickets?limit=50&before=1')
+      expect(wrapper.findAll('li a').map((link) => link.text())).toEqual([
+        'Password reset',
+        'Printer on fire',
+        'Lost my login',
+      ])
+      expect(wrapper.find('section button').exists()).toBe(false)
+    })
+
+    it('is disabled and says Loading… while the page is on its way', async () => {
+      request.mockResolvedValueOnce({ tickets: twoTickets, next_before: 1 })
+      request.mockReturnValueOnce(new Promise(() => {}))
+      const wrapper = await mountHome()
+      await flushPromises()
+
+      await olderButton(wrapper)!.trigger('click')
+
+      const button = wrapper.find('section button')
+      expect(button.text()).toBe('Loading…')
+      expect(button.attributes('disabled')).toBeDefined()
+    })
+
+    it("keeps the list and shows the API's message when a page can't be loaded", async () => {
+      request.mockResolvedValueOnce({ tickets: twoTickets, next_before: 1 })
+      request.mockRejectedValueOnce(
+        new ApiError(0, "Can't reach the server. Try again in a moment."),
+      )
+      const wrapper = await mountHome()
+      await flushPromises()
+
+      await olderButton(wrapper)!.trigger('click')
+      await flushPromises()
+
+      expect(wrapper.findAll('li')).toHaveLength(2)
+      expect(wrapper.find('section [role="alert"]').text()).toBe(
+        "Can't reach the server. Try again in a moment.",
+      )
+      expect(olderButton(wrapper)?.attributes('disabled')).toBeUndefined()
+    })
+
+    it('goes back to sign-in when the session has ended', async () => {
+      request.mockResolvedValueOnce({ tickets: twoTickets, next_before: 1 })
+      request.mockRejectedValueOnce(new ApiError(401, 'Not signed in.'))
+      const wrapper = await mountHome()
+      await flushPromises()
+
+      await olderButton(wrapper)!.trigger('click')
+
+      await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('sign-in'))
+      expect(useAuthStore().signedIn).toBe(false)
+      expect(useTicketsStore().tickets).toEqual([])
+    })
   })
 })

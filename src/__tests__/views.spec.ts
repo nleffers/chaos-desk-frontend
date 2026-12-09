@@ -154,7 +154,7 @@ describe('the views', () => {
     it('shows the company and user, and signs out to the sign-in page', async () => {
       useAuthStore().$patch({ user: signedIn.user, company: signedIn.company })
       request.mockImplementation(async (_method, path) =>
-        path === '/tickets' ? { tickets: [] } : undefined,
+        path === '/tickets?limit=50' ? { tickets: [] } : undefined,
       )
       const wrapper = await mountAt('/', HomeView)
 
