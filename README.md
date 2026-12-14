@@ -1,5 +1,7 @@
 # chaos-desk-frontend
 
+Part of [ChaosDesk](https://github.com/nleffers/chaos-desk-api#readme): start there for what the project is and how its three repos fit together.
+
 This template should help get you started developing with Vue 3 in Vite.
 
 ## Recommended IDE Setup
