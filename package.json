@@ -48,11 +48,6 @@
     "vue-tsc": "^3.4.1",
     "wrangler": "^4.173.1"
   },
-  "overrides": {
-    "miniflare": {
-      "ws": "^8.23.0"
-    }
-  },
   "engines": {
     "node": "^26"
   }
