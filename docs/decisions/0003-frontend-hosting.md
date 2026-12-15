@@ -15,7 +15,7 @@ Status: accepted, Nov 27, 2026 (merged in #11); updated Dec 1 and Dec 2.
 |---|---|---|
 | Cloudflare Workers static assets, no Worker script | Chosen | Same account as DNS and Email Routing, and the same tool (Wrangler) as the planned Email Worker; requests to static assets are free and unlimited; no code runs, so there is nothing to maintain or bill |
 | Cloudflare Pages | Rejected | Cloudflare's own Pages docs say new static sites should start with Workers; Pages stays supported, but new feature work goes to Workers |
-| A host outside Cloudflare (Netlify, Vercel, S3 + CloudFront) | Rejected | A second account and DNS hand-off for no gain; 0004's domain and certificate setup already assume Cloudflare. S3 + CloudFront is the AWS equivalent, covered in the "How this would run on AWS" write-up |
+| A host outside Cloudflare (Netlify, Vercel, S3 + CloudFront) | Rejected | A second account and DNS hand-off for no gain; 0004's domain and certificate setup already assume Cloudflare. S3 + CloudFront is the AWS equivalent, covered in [How this would run on AWS](https://github.com/nleffers/chaos-desk-api/blob/main/docs/aws.md#the-vue-app-s3-and-cloudfront) |
 | A Worker script serving the app | Rejected | Code to write and run for a static site; injecting config isn't needed (record 0001) |
 
 ## Decision
