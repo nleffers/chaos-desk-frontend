@@ -1,6 +1,6 @@
 # 0003: Frontend hosting
 
-Status: accepted, Nov 27, 2026 (merged in #11); updated Dec 1 and Dec 2.
+Status: accepted, Nov 27, 2026 (merged in #11); updated Dec 1, Dec 2 and Dec 16.
 
 ## Context
 
@@ -60,6 +60,10 @@ Confirmed in frontend#6 (first production deploy Dec 2):
 - Concurrency moved from the whole run to each job. Every run on main now ends with a production job waiting for approval. GitHub's docs don't say whether a waiting run holds a run-wide concurrency group, and if it did, later runs and their staging deploys would queue behind it. `build-and-test` keeps the old rule: it cancels superseded runs on pull requests only, and queues on main.
 - The production token is a separate token from the same template, with the same account-policy rule as staging's. It's held only in the `production` environment.
 - The first deploy (version 08555ea6) served the app, its client-side routes and production's `config.json`. Like staging on its first day, the domain was served by the Universal SSL wildcard at first. By the next deploy, about an hour later, it had its own Advanced Certificate from Google Trust Services (`WE1`; `openssl s_client`, Dec 2). That was the first certificate issued under the CAA records added for API repo api#7.
+
+Changed Dec 16:
+
+- **Plain HTTP now redirects to HTTPS.** Until then, `http://` on both custom domains served the app over plain HTTP: Workers custom domains answer on both, and nothing redirected. Always Use HTTPS is now on for the zone (API repo record 0004, Dec 16), so Cloudflare answers `http://` on both with a 301 to `https://`. Checked with `curl`; production still serves `config.json`.
 
 ## Proposed details
 
