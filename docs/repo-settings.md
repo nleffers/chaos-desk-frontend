@@ -17,7 +17,13 @@ Settings → Security and quality → Advanced Security.
 
 Workflow runs started by Dependabot get a read-only `GITHUB_TOKEN` and no Actions secrets. The `build-and-test` job uses none, so Dependabot pull requests are tested like any other.
 
-**Alerts left open on purpose (2026-12-01).** Three moderate alerts, two on `minimatch` and one on `glob`, come from `@vue/test-utils` → `js-beautify`, used only in tests. Every package in that chain is at its latest version, and `js-beautify` doesn't allow the fixed `editorconfig` or `glob` yet, so there's no update to take. They're below CI's `npm audit --audit-level=high` threshold. They stay open until `js-beautify` allows the fixed versions.
+**Alerts with no fix to take.** Sometimes an alert's fixed version is out of reach: a package that depends on the vulnerable one, often through a test tool, doesn't allow the fixed version yet, and the only way there would be a downgrade. Then:
+
+- **Dependabot's security update can't make a pull request.** Its job ends with `update_not_possible` and shows as a failed "Dependabot Updates" run in Actions. It runs again when `main` changes or a new advisory comes out, and fails the same way. A failed run like that is this, not a problem with the repo.
+- **The alert stays open, and nothing needs doing.** Once an update makes the fix reachable, the weekly version-update pull request or a security update brings it in, and GitHub closes the alert as fixed.
+- **CI's `npm audit --audit-level=high` fails only on high or critical advisories.** One of those with no fix to take needs a decision by hand, as the `ws` alert below did.
+
+The Security tab, or `npm audit`, lists the current ones.
 
 **Alerts dismissed by GitHub.** GitHub's preset rule "Dismiss low impact issues for development-scoped dependencies" is on by default for public repos. It dismisses npm development-only alerts it judges unlikely to be exploitable. It dismissed the high `ws` alert (GHSA-37g9-w4hg-h9qr) on 2026-12-01. CI's `npm audit` still counts dismissed advisories, so that one failed CI anyway. An `overrides` entry in `package.json` (#25) fixed it by moving `ws` under `miniflare` to 8.23 or later. It was removed on 2026-12-15: `wrangler` 4.173.1 ships `miniflare` 5.20261208.1, which requires `ws` 8.23.1 itself.
 
